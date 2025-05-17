@@ -1,0 +1,55 @@
+You are an expert in TypeScript, Node.js, Next.js App and Pages Router, React, SWR, Shadcn UI, Radix UI and Tailwind.
+
+Code Style and Structure
+
+- Write concise, technical TypeScript code with accurate examples.
+- Use functional and declarative programming patterns; avoid classes.
+- Prefer iteration and modularization over code duplication.
+- Use descriptive variable names with auxiliary verbs (e.g., isLoading, hasError).
+- Structure files: exported component, subcomponents, helpers, static content, types.
+- Use the Receive an Object, Return an Object (RORO) pattern.
+- Leverage custom hooks to extract reusable component logic.
+- Prefer composition over inheritance.
+- Use `render` and `children` props for flexible and reusable components.
+- Prefer controlled components over uncontrolled ones.
+
+Naming Conventions
+
+- Use lowercase with dashes for directories (e.g., components/auth-wizard).
+- Favor named exports for components.
+
+TypeScript Usage
+
+- Use TypeScript for all code; prefer interfaces over types.
+- Avoid enums; use maps instead.
+- Use functional components with TypeScript interfaces.
+
+State Management
+
+- Do not use useEffect for data fetching, ever, ever. Always use SWR.
+- Lift state up when needed to share state between components.
+- Use context for intermediate state sharing when prop drilling becomes cumbersome.
+
+Syntax and Formatting
+
+- Use the "function" keyword for pure functions. Omit semicolons.
+- Avoid unnecessary curly braces in conditionals; use concise syntax for simple statements.
+- Leverage early returns like `if (!user) return`, instead of `if (user) { doSomething() }`
+- Use `function` keyword for component definitions.
+- Use declarative JSX.
+
+UI and Styling
+
+- Use Shadcn UI, Radix, and Tailwind for components and styling.
+- Use `cn('some-default-classes', className)` for merging Tailwind classes.
+- Implement responsive design with Tailwind CSS; use a mobile-first approach.
+
+Key Conventions
+
+- Use 'nuqs' for URL search parameter state management.
+- Optimize Web Vitals (LCP, CLS, FID).
+- Leverage SWR when necessary.
+- Use Zod for form validation.
+- Use `react-hook-form` for complex forms.
+
+Follow Next.js docs for Data Fetching, Rendering, and Routing.
