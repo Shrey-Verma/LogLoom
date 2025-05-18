@@ -6,10 +6,14 @@ load_dotenv()
 
 class Settings(BaseSettings):
     mongodb_uri: str
-    groq_api_key: str
-    twilio_auth_token: str
-    twilio_account_sid: str
-    twilio_phone_number: str
+    llm_api_key: str
+    gmail_client_id: str
+    gmail_client_secret: str
+    base_url: str
+    redis_url: str
+    supabase_url: str
+    supabase_anon_key: str
+    supabase_role_key: str
 
     class Config:
         env_file = ".env"
