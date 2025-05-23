@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { BonsolBrand } from '@/components/ui/logo/bonsol-brand';
+import { GebindBrand } from '@/components/ui/logo/gebind-brand';
 
 export default function Footer() {
   return (
@@ -12,7 +12,7 @@ export default function Footer() {
             className="flex items-center flex-initial font-bold md:mr-24"
           >
             <span className="mr-2 border rounded-full border-zinc-700">
-              <BonsolBrand />
+              <GebindBrand />
             </span>
             <span>ACME</span>
           </Link>

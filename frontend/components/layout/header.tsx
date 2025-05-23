@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui-old/button'
 import { Container } from '@/components/ui-old/container'
-import { BonsolBrand } from '@/components/ui/logo/bonsol-brand'
+import { GebindBrand } from '@/components/ui/logo/gebind-brand'
 import { ROUTES } from '@/lib/routes'
 
 export function Header() {
@@ -14,7 +14,7 @@ export function Header() {
               href="/"
               className="flex items-center gap-4 outline-none focus-visible:ring-1 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
             >
-              <BonsolBrand />
+              <GebindBrand />
             </Link>
           </div>
 

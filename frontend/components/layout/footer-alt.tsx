@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Container } from '../ui-old/container'
-import { BonsolBrand } from '@/components/ui/logo/bonsol-brand';
+import { GebindBrand } from '@/components/ui/logo/gebind-brand';
 
 interface FooterColumn {
   title: string
@@ -42,7 +42,7 @@ export function FooterAlt() {
     <footer className="bg-white py-12 sm:pt-16 lg:pt-20">
       <Container>
         <Link href="/" className="block">
-          <BonsolBrand />
+          <GebindBrand />
         </Link>
 
         <div className="mt-16 grid grid-cols-2 gap-x-16 gap-y-16 sm:grid-cols-3 lg:grid-cols-6">
@@ -73,7 +73,7 @@ export function FooterAlt() {
           <p className="mt-8 text-sm font-normal text-gray-600 sm:mt-0">
             © Copyright 2025,{' '}
             <Link href="/" className="hover:underline">
-              Bonsol Inc.
+              Gebind Inc.
             </Link>{' '}
             All Rights Reserved
           </p>
