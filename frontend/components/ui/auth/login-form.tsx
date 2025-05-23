@@ -3,7 +3,7 @@
 import { useState } from "react"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/Button"
+import { Button } from "@/components/ui/button"
 import { signInWithOAuth } from "@/utils/auth/client"
 import { GebindBrand } from "@/components/ui/logo/gebind-brand"
 export function LoginForm({
