@@ -5,10 +5,7 @@ load_dotenv()
 
 
 class Settings(BaseSettings):
-    mongodb_uri: str
     llm_api_key: str
-    gmail_client_id: str
-    gmail_client_secret: str
     base_url: str
     redis_url: str
     supabase_url: str

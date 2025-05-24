@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from gotrue.helpers import AuthError
 from gotrue.types import AuthResponse
 
-from backend.app.auth.supabase.supabase_client import supabase_client
+from app.auth.supabase.supabase_client import supabase_client
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="token", auto_error=True
