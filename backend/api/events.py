@@ -5,7 +5,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from ..app.auth.supabase.supabase_client import (
+from app.auth.supabase.supabase_client import (
     sb_anon_role,
     sb_service_role,
 )
