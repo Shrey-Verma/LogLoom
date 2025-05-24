@@ -1,17 +1,6 @@
-from datetime import datetime
 from typing import Any, NamedTuple
 
 from pydantic import BaseModel
-
-
-class Task(BaseModel):
-    conversation_id: str
-    current_prompt: str = ""
-
-
-class State(BaseModel):
-    task_backlog: list[Task]
-    current_task: Task | None = None
 
 
 class OAuthParams(BaseModel):
@@ -45,34 +34,3 @@ class ConnectionHealth(NamedTuple):
 
     healthy: bool
     error: str | None = None
-
-
-class GmailMessage(BaseModel):
-    """TypedDict for Gmail messages."""
-
-    id: str
-    threadId: str
-    labelIds: list[str]
-    sizeEstimate: int
-    raw: str
-    historyId: str
-    internalDate: str
-    timestamp: datetime
-
-
-class EmailAttachment(BaseModel):
-    """TypedDict for Gmail attachments."""
-
-    name: str
-    content: bytes
-
-
-class ProcessedEmail(BaseModel):
-    """Processed email object."""
-
-    subject: str
-    body: str
-    sender: str
-    recipients: str
-    attachments: list[EmailAttachment]
-    timestamp: datetime
