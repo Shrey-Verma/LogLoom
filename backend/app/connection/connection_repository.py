@@ -2,11 +2,11 @@ from uuid import UUID
 
 from supabase import PostgrestAPIResponse
 
-from backend.app.auth.supabase.supabase_client import (
+from app.auth.supabase.supabase_client import (
     AsyncSupabaseClient,
     supabase_client,
 )
-from backend.app.connection.connection_model import Connection
+from app.connection.connection_model import Connection
 
 
 class ConnectionRepository:

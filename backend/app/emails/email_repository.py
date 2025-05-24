@@ -6,11 +6,11 @@ from app.emails.email_model import Email
 from settings import settings
 from supabase import PostgrestAPIResponse
 
-from backend.app.auth.supabase.supabase_client import (
+from app.auth.supabase.supabase_client import (
     AsyncSupabaseClient,
     supabase_client,
 )
-from backend.app.emails.email_cache import EmailRedisCache
+from app.emails.email_cache import EmailRedisCache
 
 
 class EmailRepository:

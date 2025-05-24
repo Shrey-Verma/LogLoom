@@ -3,7 +3,7 @@ from datetime import UTC
 from uuid import UUID
 
 from app.emails.email_model import Email
-from data.redis import RedisCache
+from app.data.redis import RedisCache
 
 DEFAULT_LIMIT = 25
 

@@ -25,7 +25,9 @@ from app.gmail.email_utils import (
     reply_email,
 )
 from app.gmail.gmail import GMailConnectionData
-from app.users.user_repository import UserRepository
+from app.dependencies import UserRepositoryDep
+from app.auth.user_profile import UserAuthProfileDep
+from app.emails.email_cache import EmailRedisCache
 from fastapi import (
     APIRouter,
     Depends,
@@ -37,14 +39,10 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel
 from settings import settings
 
-from backend.app.auth.user_profile import UserAuthProfileDep
-from backend.app.emails.email_cache import EmailRedisCache
-
 router = APIRouter(
     prefix="",
     tags=["api"],
     include_in_schema=True,
-    dependencies=[Depends(authenticate)],
 )
 logger = logging.getLogger(__name__)
 
@@ -55,11 +53,6 @@ def init_email_repository() -> EmailRepository:
 
 
 @lru_cache()
-def init_user_repository() -> UserRepository:
-    return UserRepository()
-
-
-@lru_cache()
 def init_connection_repository() -> ConnectionRepository:
     return ConnectionRepository()
 
@@ -67,7 +60,6 @@ def init_connection_repository() -> ConnectionRepository:
 ConnectionRepositoryDep = Annotated[
     ConnectionRepository, Depends(init_connection_repository)
 ]
-UserRepositoryDep = Annotated[UserRepository, Depends(init_user_repository)]
 EmailRepositoryDep = Annotated[EmailRepository, Depends(init_email_repository)]
 
 
@@ -103,12 +95,17 @@ redis_cache = init_redis_client()
 global_emails = {}
 
 
-@router.get("/")
+@router.get("/health")
+async def health_check() -> dict[str, str]:
+    return {"status": "healthy"}
+
+
+@router.get("/", dependencies=[Depends(authenticate)])
 async def root() -> dict[str, str]:
     return {"message": "Hello, World!"}
 
 
-@router.post("/gmail/{id}")
+@router.post("/gmail/{id}", dependencies=[Depends(authenticate)])
 async def get_email(id: str) -> list:
     g_connection = GMailConnectionData.model_validate(gmail_connection)
     credentials = get_gmail_credentials(g_connection)

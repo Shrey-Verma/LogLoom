@@ -1,7 +1,7 @@
 import logging
 from typing import Generic, TypeVar, get_args
 
-from data.run_safe import run_safe
+from app.data.run_safe import run_safe
 from pydantic import BaseModel
 from redis.asyncio.client import Redis as AsyncRedis
 

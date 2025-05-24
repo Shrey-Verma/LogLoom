@@ -2,7 +2,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from g_calendar.calendar import CalendarConnectionData
+from app.g_calendar.calendar import CalendarConnectionData
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 

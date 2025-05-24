@@ -9,7 +9,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from models import EmailAttachment, GmailMessage, ProcessedEmail
 
-from gmail.gmail import GMailConnectionData
+from app.gmail.gmail import GMailConnectionData
 
 logger = logging.getLogger(__name__)
 

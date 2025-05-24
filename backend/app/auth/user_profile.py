@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from api.main_app import UserRepositoryDep
+from app.dependencies import UserRepositoryDep
 from app.auth.bearer_token import AuthResponseDep
 from app.users.user_model import User
 from fastapi import Depends, HTTPException
