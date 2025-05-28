@@ -1,16 +1,44 @@
+"use client"
+
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Github } from "lucide-react"
 import GitHubConnectButton from "@/components/github/github-connect-button"
 import GitHubConnectionStatus from "@/components/github/github-connection-status"
-
+import GitHubSSOButton from "@/components/github/github-sso-button"
+import { Separator } from "@/components/ui/separator"
+import { useEffect } from "react"
+import { useRouter } from "next/navigation"
 
 export default function GitHubIntegrationPage() {
+  const router = useRouter()
+
+  useEffect(() => {
+    // Check if user already has access to repositories
+    const checkExistingAccess = async () => {
+      try {
+        const response = await fetch('http://localhost:8000/github/app/repositories')
+        if (response.ok) {
+          const data = await response.json()
+          if (data.repositories && data.repositories.length > 0) {
+            // User already has access, redirect to projects page
+            router.push('/en/github/projects')
+          }
+        }
+      } catch (error) {
+        // If there's an error, stay on this page to allow connection setup
+        console.log('No existing GitHub connection found')
+      }
+    }
+
+    checkExistingAccess()
+  }, [router])
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-xl">Connect to GitHub</CardTitle>
-          <CardDescription>Link your GitHub account to import repositories and enable collaboration</CardDescription>
+          <CardDescription>Link your GitHub account to import repositories and analyze pull requests</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="rounded-lg border border-dashed border-gray-200 p-6 text-center">
@@ -42,11 +70,26 @@ export default function GitHubIntegrationPage() {
             </ul>
           </div>
           <GitHubConnectionStatus />
-      </CardContent>
-      <CardFooter>
-        <GitHubConnectButton />
-      </CardFooter>
-    </Card>
+          
+          <div className="space-y-3">
+            <div>
+              <h3 className="text-sm font-medium mb-2">OAuth Connection</h3>
+              <GitHubConnectButton />
+            </div>
+            
+            <Separator />
+            
+            <div>
+              <h3 className="text-sm font-medium mb-2">SSO Connection (Recommended)</h3>
+              <GitHubSSOButton />
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter className="flex items-center gap-2 text-sm text-gray-600">
+          <Github className="h-4 w-4" />
+          Choose your preferred connection method above
+        </CardFooter>
+      </Card>
     </div>
   )
 }

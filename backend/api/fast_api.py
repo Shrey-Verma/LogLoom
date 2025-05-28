@@ -1,5 +1,6 @@
 from api.events import lifespan
 from api.main_app import router as main_app_router
+from api.github_app import router as github_app_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -25,6 +26,7 @@ def create_app() -> FastAPI:
 
     # Add routers
     app.include_router(main_app_router)
+    app.include_router(github_app_router)
     return app
 
 
