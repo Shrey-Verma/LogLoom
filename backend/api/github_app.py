@@ -93,6 +93,118 @@ async def check_installation_health(installation_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/repositories/{owner}/{repo}/details")
+async def get_repository_details(owner: str, repo: str, installation_id: str = None):
+    """Get detailed information about a specific repository including pull request statistics."""
+    try:
+        # Use provided installation_id or fall back to default from settings
+        inst_id = installation_id or settings.github_app_installation_id
+        if not inst_id:
+            raise HTTPException(status_code=401, detail="No GitHub App installation configured")
+        
+        connection = GitHubAppConnectionData.from_installation_id(inst_id)
+        
+        # Get repository details
+        repository = connection.get_repository(owner, repo)
+        
+        # Get pull requests for statistics
+        pull_requests = connection.get_pull_requests(owner, repo)
+        
+        # Calculate statistics
+        total_prs = len(pull_requests)
+        open_prs = len([pr for pr in pull_requests if pr.state == "open"])
+        closed_prs = len([pr for pr in pull_requests if pr.state == "closed" and not pr.merged_at])
+        merged_prs = len([pr for pr in pull_requests if pr.merged_at])
+        
+        # Recent PRs (last 30 days)
+        from datetime import datetime, timedelta
+        thirty_days_ago = datetime.now() - timedelta(days=30)
+        recent_prs_30_days = len([
+            pr for pr in pull_requests 
+            if datetime.fromisoformat(pr.created_at.replace('Z', '+00:00')) > thirty_days_ago
+        ])
+        
+        # Calculate totals
+        total_comments = sum(pr.comments for pr in pull_requests)
+        total_additions = sum(pr.additions for pr in pull_requests)
+        total_deletions = sum(pr.deletions for pr in pull_requests)
+        
+        # Get recent PRs (last 10)
+        recent_prs = sorted(pull_requests, key=lambda x: x.created_at, reverse=True)[:10]
+        
+        return {
+            "repository": repository.model_dump(),
+            "statistics": {
+                "total_prs": total_prs,
+                "open_prs": open_prs,
+                "closed_prs": closed_prs,
+                "merged_prs": merged_prs,
+                "recent_prs_30_days": recent_prs_30_days,
+                "total_comments": total_comments,
+                "total_additions": total_additions,
+                "total_deletions": total_deletions
+            },
+            "recent_prs": [pr.model_dump() for pr in recent_prs]
+        }
+    except Exception as e:
+        logger.error(f"Error getting repository details for {owner}/{repo}: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/installation/{installation_id}/repositories/{owner}/{repo}/details")
+async def get_installation_repository_details(installation_id: str, owner: str, repo: str):
+    """Get detailed information about a specific repository for a specific installation."""
+    try:
+        connection = GitHubAppConnectionData.from_installation_id(installation_id)
+        
+        # Get repository details
+        repository = connection.get_repository(owner, repo)
+        
+        # Get pull requests for statistics
+        pull_requests = connection.get_pull_requests(owner, repo)
+        
+        # Calculate statistics
+        total_prs = len(pull_requests)
+        open_prs = len([pr for pr in pull_requests if pr.state == "open"])
+        closed_prs = len([pr for pr in pull_requests if pr.state == "closed" and not pr.merged_at])
+        merged_prs = len([pr for pr in pull_requests if pr.merged_at])
+        
+        # Recent PRs (last 30 days)
+        from datetime import datetime, timedelta
+        thirty_days_ago = datetime.now() - timedelta(days=30)
+        recent_prs_30_days = len([
+            pr for pr in pull_requests 
+            if datetime.fromisoformat(pr.created_at.replace('Z', '+00:00')) > thirty_days_ago
+        ])
+        
+        # Calculate totals
+        total_comments = sum(pr.comments for pr in pull_requests)
+        total_additions = sum(pr.additions for pr in pull_requests)
+        total_deletions = sum(pr.deletions for pr in pull_requests)
+        
+        # Get recent PRs (last 10)
+        recent_prs = sorted(pull_requests, key=lambda x: x.created_at, reverse=True)[:10]
+        
+        return {
+            "repository": repository.model_dump(),
+            "statistics": {
+                "total_prs": total_prs,
+                "open_prs": open_prs,
+                "closed_prs": closed_prs,
+                "merged_prs": merged_prs,
+                "recent_prs_30_days": recent_prs_30_days,
+                "total_comments": total_comments,
+                "total_additions": total_additions,
+                "total_deletions": total_deletions
+            },
+            "recent_prs": [pr.model_dump() for pr in recent_prs],
+            "installation_id": installation_id
+        }
+    except Exception as e:
+        logger.error(f"Error getting repository details for {owner}/{repo} (installation {installation_id}): {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 def verify_webhook_signature(payload: bytes, signature: str, secret: str) -> bool:
     """Verify GitHub webhook signature."""
     if not secret:
