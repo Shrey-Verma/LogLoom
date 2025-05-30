@@ -16,7 +16,7 @@ export default function GitHubIntegrationPage() {
     // Check if user already has access to repositories
     const checkExistingAccess = async () => {
       try {
-        const response = await fetch('http://localhost:8000/github/app/repositories')
+        const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`)
         if (response.ok) {
           const data = await response.json()
           if (data.repositories && data.repositories.length > 0) {

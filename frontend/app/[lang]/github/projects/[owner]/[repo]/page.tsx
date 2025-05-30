@@ -90,18 +90,19 @@ export default function ProjectDetailPage() {
       
       // Try the general endpoint first with installation_id as query param
       if (installationId) {
-        const urlWithQuery = `http://localhost:8000/github/app/repositories/${owner}/${repo}/details?installation_id=${installationId}`
+        const urlWithQuery = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${owner}/${repo}/details?installation_id=${installationId}`
         response = await fetch(urlWithQuery)
         
         // If that fails, try the installation-specific endpoint
         if (!response.ok) {
-          const urlWithPath = `http://localhost:8000/github/app/installation/${installationId}/repositories/${owner}/${repo}/details`
+          const urlWithPath = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories/${owner}/${repo}/details`
           response = await fetch(urlWithPath)
         }
       } else {
         // If no installation_id, try the general endpoint without query param
-        response = await fetch(`http://localhost:8000/github/app/repositories/${owner}/${repo}/details`)
+        response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${owner}/${repo}/details`)
       }
+
       
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {

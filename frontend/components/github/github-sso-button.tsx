@@ -17,7 +17,7 @@ export default function GitHubSSOButton({ onSuccess, onError }: GitHubSSOButtonP
     
     try {
       // First, check if we already have access to repositories
-      const repoResponse = await fetch('http://localhost:8000/github/app/repositories', {
+      const repoResponse = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -34,7 +34,7 @@ export default function GitHubSSOButton({ onSuccess, onError }: GitHubSSOButtonP
       }
 
       // If we don't have access, get the GitHub App installation URL
-      const response = await fetch('http://localhost:8000/github/app/install-url', {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/install-url`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

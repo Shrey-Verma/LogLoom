@@ -56,13 +56,13 @@ export default function ProjectSelectionPage() {
       setLoading(true)
       
       // Try to get repositories from the default installation first
-      let response = await fetch('http://localhost:8000/github/app/repositories')
+      let response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`)
       
       // If that fails, try with a specific installation ID if we have one
       if (!response.ok) {
         const installationId = localStorage.getItem('github_app_installation_id')
         if (installationId) {
-          response = await fetch(`http://localhost:8000/github/app/installation/${installationId}/repositories`)
+          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories`)
         }
       }
       

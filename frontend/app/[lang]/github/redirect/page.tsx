@@ -21,10 +21,10 @@ export default function GitHubRedirectPage() {
         let response;
         if (installationId) {
           // If we have an installation_id, use it directly
-          response = await fetch(`http://localhost:8000/github/app/installation/${installationId}/repositories`)
+          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories`)
         } else {
           // Otherwise try the default endpoint
-          response = await fetch('http://localhost:8000/github/app/repositories')
+          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`)
         }
         
         if (response.ok) {
