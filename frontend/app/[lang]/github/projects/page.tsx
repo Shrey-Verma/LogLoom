@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Github, GitPullRequest, Lock, Unlock, ExternalLink, ArrowRight } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 
 interface Repository {
   id: string
@@ -16,7 +16,7 @@ interface Repository {
   private: boolean
   html_url: string
   default_branch: string
-  stats: {
+  stats?: {
     total_prs: number
     open_prs: number
     has_prs: boolean
@@ -34,18 +34,40 @@ export default function ProjectSelectionPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   useEffect(() => {
+    // Check for installation_id from URL parameters (after GitHub App setup)
+    const installationId = searchParams.get('installation_id')
+    if (installationId) {
+      // Store the installation ID for future use
+      localStorage.setItem('github_app_installation_id', installationId)
+      
+      // Clean the URL by removing the installation_id parameter
+      const newUrl = window.location.pathname
+      window.history.replaceState({}, '', newUrl)
+    }
+    
     fetchRepositories()
-  }, [])
+  }, [searchParams])
 
   const fetchRepositories = async () => {
     try {
       setLoading(true)
-      const response = await fetch('http://localhost:8000/github/app/repositories')
+      
+      // Try to get repositories from the default installation first
+      let response = await fetch('http://localhost:8000/github/app/repositories')
+      
+      // If that fails, try with a specific installation ID if we have one
+      if (!response.ok) {
+        const installationId = localStorage.getItem('github_app_installation_id')
+        if (installationId) {
+          response = await fetch(`http://localhost:8000/github/app/installation/${installationId}/repositories`)
+        }
+      }
       
       if (!response.ok) {
-        // If the request fails (e.g., 401, 403, 500), redirect to GitHub setup
+        // If both requests fail, redirect to GitHub setup
         console.log('No GitHub access detected, redirecting to setup...')
         router.push('/en/github')
         return
@@ -154,7 +176,7 @@ export default function ProjectSelectionPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {repositories.map((repo) => (
             <Card 
-              key={repo.id} 
+              key={repo.full_name} 
               className="hover:shadow-lg transition-shadow cursor-pointer group"
               onClick={() => handleSelectProject(repo)}
             >
@@ -196,11 +218,11 @@ export default function ProjectSelectionPage() {
                   <div className="flex items-center gap-2">
                     <GitPullRequest className="h-4 w-4 text-gray-500" />
                     <span className="text-sm font-medium">
-                      {repo.stats.total_prs} PRs
+                      {repo.stats?.total_prs || 0} PRs
                     </span>
-                    {repo.stats.open_prs > 0 && (
+                    {(repo.stats?.open_prs || 0) > 0 && (
                       <Badge variant="secondary" className="text-xs">
-                        {repo.stats.open_prs} open
+                        {repo.stats?.open_prs} open
                       </Badge>
                     )}
                   </div>
@@ -210,7 +232,7 @@ export default function ProjectSelectionPage() {
                   </Badge>
                 </div>
 
-                {repo.stats.error && (
+                {repo.stats?.error && (
                   <div className="text-xs text-red-500 mb-2">
                     Error loading PR stats
                   </div>

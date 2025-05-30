@@ -19,10 +19,34 @@ async def get_github_app_install_url():
     if not settings.github_app_id:
         raise HTTPException(status_code=500, detail="GitHub App ID not configured")
     
-    # GitHub App installation URL
-    install_url = f"https://github.com/settings/installations/{settings.github_app_installation_id}"
+    if not settings.github_app_name:
+        raise HTTPException(status_code=500, detail="GitHub App name not configured")
+    
+    # Correct GitHub App installation URL for new installations
+    # This will redirect to your setup URL after installation
+    install_url = f"https://github.com/apps/{settings.github_app_name}/installations/new"
     
     return {"installUrl": install_url}
+
+
+@router.get("/repositories")
+async def get_github_app_repositories():
+    """Get repositories for the default GitHub App installation."""
+    try:
+        # Use the default installation ID from settings
+        if not settings.github_app_installation_id:
+            raise HTTPException(status_code=401, detail="No GitHub App installation configured")
+        
+        connection = GitHubAppConnectionData.from_installation_id(settings.github_app_installation_id)
+        repositories = connection.list_repositories()
+        return {
+            "repositories": [repo.model_dump() for repo in repositories],
+            "installation_id": settings.github_app_installation_id,
+            "total_count": len(repositories)
+        }
+    except Exception as e:
+        logger.error(f"Error getting repositories for default installation: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/installations")
@@ -179,4 +203,37 @@ async def handle_pull_request_event(event_data: Dict[str, Any]):
         "action": action,
         "pr_number": pr_number,
         "repository": repo_name
-    } 
+    }
+
+
+@router.get("/setup")
+async def github_app_setup_callback(installation_id: str = None, setup_action: str = None, state: str = None):
+    """Handle GitHub App setup callback after installation."""
+    try:
+        if not installation_id:
+            raise HTTPException(status_code=400, detail="Installation ID is required")
+        
+        # Verify the installation exists and is accessible
+        connection = GitHubAppConnectionData.from_installation_id(installation_id)
+        health = connection.check_connection_health()
+        
+        if not health.healthy:
+            logger.error(f"GitHub App installation {installation_id} is not healthy: {health.error}")
+            raise HTTPException(status_code=400, detail="GitHub App installation is not accessible")
+        
+        # Store the installation_id in your database here if needed
+        # For now, we'll redirect to the frontend projects page
+        
+        # Construct the frontend redirect URL
+        frontend_redirect_url = f"http://localhost:3000/en/github/projects?installation_id={installation_id}"
+        
+        if state:
+            frontend_redirect_url += f"&state={state}"
+        
+        # Return a redirect response to the frontend
+        return RedirectResponse(url=frontend_redirect_url, status_code=302)
+        
+    except Exception as e:
+        logger.error(f"Error in setup callback: {str(e)}")
+        # Redirect to GitHub setup page on error
+        return RedirectResponse(url="http://localhost:3000/en/github", status_code=302) 

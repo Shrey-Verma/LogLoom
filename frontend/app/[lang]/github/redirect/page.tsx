@@ -1,12 +1,13 @@
 "use client"
 
 import { useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Loader2, CheckCircle } from "lucide-react"
 
 export default function GitHubRedirectPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   useEffect(() => {
     const handleRedirect = async () => {
@@ -14,14 +15,26 @@ export default function GitHubRedirectPage() {
         // Small delay to ensure GitHub App installation is complete
         await new Promise(resolve => setTimeout(resolve, 2000))
         
-        // Check if we now have access to repositories
-        const response = await fetch('http://localhost:8000/github/app/repositories')
+        // Check for installation_id from URL parameters
+        const installationId = searchParams.get('installation_id')
+        
+        let response;
+        if (installationId) {
+          // If we have an installation_id, use it directly
+          response = await fetch(`http://localhost:8000/github/app/installation/${installationId}/repositories`)
+        } else {
+          // Otherwise try the default endpoint
+          response = await fetch('http://localhost:8000/github/app/repositories')
+        }
         
         if (response.ok) {
           const data = await response.json()
           if (data.repositories && data.repositories.length > 0) {
-            // Success! Redirect to projects page
-            router.push('/en/github/projects')
+            // Success! Pass installation_id to projects page if available
+            const projectsUrl = installationId 
+              ? `/en/github/projects?installation_id=${installationId}`
+              : '/en/github/projects'
+            router.push(projectsUrl)
             return
           }
         }
@@ -37,7 +50,7 @@ export default function GitHubRedirectPage() {
     }
 
     handleRedirect()
-  }, [router])
+  }, [router, searchParams])
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">

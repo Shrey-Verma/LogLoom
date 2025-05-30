@@ -70,3 +70,5 @@ type-errors.log
 keys/
 *.pem
 *.key
+
+__pycache__/
