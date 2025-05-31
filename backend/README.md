@@ -41,10 +41,10 @@ This is the backend service for AGI House, built with FastAPI and Python 3.11.
    sudo poetry run python -m uvicorn api.fast_api:app --host 0.0.0.0 --port 5000
    ```
 
-   The API will be available at `http://localhost:8000`
+   The API will be available at `http://localhost:5000`
    
 2. Access the API documentation
-   - Swagger UI: `http://localhost:8000/docs`
-   - ReDoc: `http://localhost:8000/redoc`
+   - Swagger UI: `http://localhost:5000/docs`
+   - ReDoc: `http://localhost:5000/redoc`
 
 ## Project Structure

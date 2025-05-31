@@ -65,3 +65,10 @@ type-errors.log
 
 # Test page
 /app/test/
+
+# Private keys and secrets
+keys/
+*.pem
+*.key
+
+__pycache__/
