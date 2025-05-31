@@ -8,15 +8,24 @@ import GitHubSSOButton from "@/components/github/github-sso-button"
 import { Separator } from "@/components/ui/separator"
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
+import { useSession } from "@/providers/session-provider"
 
 export default function GitHubIntegrationPage() {
   const router = useRouter()
-
+  const session = useSession()
+  
   useEffect(() => {
     // Check if user already has access to repositories
     const checkExistingAccess = async () => {
-      try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`)
+      try {        
+        
+        const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+        })
+        
         if (response.ok) {
           const data = await response.json()
           if (data.repositories && data.repositories.length > 0) {

@@ -17,8 +17,6 @@ export function LoginForm({
     await signInWithOAuth(e);    
   };
 
-  console.log('isSubmitting', isSubmitting)
-
   return (
     <div className={cn("flex flex-col gap-6 min-h-[400px] justify-between", className)} {...props}>
       <form className="flex flex-col justify-center flex-1" onSubmit={handleSubmit}>

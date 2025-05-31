@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Github, GitPullRequest, Lock, Unlock, ExternalLink, ArrowRight } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useSession } from "@/providers/session-provider"
 
 interface Repository {
   id: string
@@ -33,6 +34,7 @@ export default function ProjectSelectionPage() {
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const session = useSession()
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -55,14 +57,24 @@ export default function ProjectSelectionPage() {
     try {
       setLoading(true)
       
-      // Try to get repositories from the default installation first
-      let response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`)
+      // Try to get repositories from the default installation first      
+      let response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`,
+        },
+      })
       
       // If that fails, try with a specific installation ID if we have one
       if (!response.ok) {
         const installationId = localStorage.getItem('github_app_installation_id')
         if (installationId) {
-          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories`)
+          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories`, {
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${session?.access_token}`,
+            },
+          })
         }
       }
       

@@ -4,11 +4,13 @@ import { useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Loader2, CheckCircle } from "lucide-react"
+import { useSession } from "@/providers/session-provider"
 
 export default function GitHubRedirectPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-
+  const session = useSession()
+  
   useEffect(() => {
     const handleRedirect = async () => {
       try {
@@ -20,11 +22,21 @@ export default function GitHubRedirectPage() {
         
         let response;
         if (installationId) {
-          // If we have an installation_id, use it directly
-          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories`)
+          // If we have an installation_id, use it directly          
+          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories`, {
+            headers: {
+              'Authorization': `Bearer ${session?.access_token}`,
+            },
+          })
         } else {
-          // Otherwise try the default endpoint
-          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`)
+          // Otherwise try the default endpoint          
+          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`, {
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${session?.access_token}`,
+            },
+          })
+        
         }
         
         if (response.ok) {

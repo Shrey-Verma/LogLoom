@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { Github } from "lucide-react"
 import { useState } from "react"
-
+import { useSession } from "@/providers/session-provider"
 interface GitHubSSOButtonProps {
   onSuccess?: () => void
   onError?: (error: string) => void
@@ -11,6 +11,7 @@ interface GitHubSSOButtonProps {
 
 export default function GitHubSSOButton({ onSuccess, onError }: GitHubSSOButtonProps) {
   const [isLoading, setIsLoading] = useState(false)
+  const session = useSession()
 
   const handleGitHubSSO = async () => {
     setIsLoading(true)
@@ -21,6 +22,7 @@ export default function GitHubSSOButton({ onSuccess, onError }: GitHubSSOButtonP
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`,
         },
       })
 
@@ -38,6 +40,7 @@ export default function GitHubSSOButton({ onSuccess, onError }: GitHubSSOButtonP
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`,
         },
       })
 

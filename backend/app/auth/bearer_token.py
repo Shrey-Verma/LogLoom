@@ -1,11 +1,12 @@
 from typing import Annotated
 
+from app.auth.supabase.supabase_client import SupabaseClientManager
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from gotrue.helpers import AuthError
 from gotrue.types import AuthResponse
-
-from app.auth.supabase.supabase_client import supabase_client
+from settings import settings
+from supabase import AsyncClientOptions
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="token", auto_error=True
@@ -48,12 +49,26 @@ async def decode_token(
         )
 
     try:
-        response = await supabase_client().auth.get_user(access_token)
+        supabase_client = SupabaseClientManager(
+            supabase_url=settings.supabase_url,
+            supabase_key=settings.supabase_role_key,
+            async_client_options=AsyncClientOptions(
+                auto_refresh_token=False,
+                persist_session=False,
+            ),
+        )
+        await supabase_client.initialize()
+        # THIS IS NOT WORKING FIX IT!
+        # response = await supabase_client().auth.get_user(access_token)
+        response = await supabase_client.async_client.auth.get_user(access_token)
+        print("response", response)
+
         if not response:
             return AuthResponse()
 
         return AuthResponse(session=None, user=response.user)
-    except AuthError:
+    except AuthError as e:
+        print("AuthError", e)
         return AuthResponse()
 
 

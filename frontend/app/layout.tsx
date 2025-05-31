@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
 import { i18n, type Locale } from '@/i18n-config'
+import { SessionProvider } from '@/providers/session-provider'
+import { getServerSession } from '@/utils/supabase/server'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -29,10 +31,15 @@ export default async function Root(props: {
   const params = await props.params;
 
   const { children } = props;
+  const session = await getServerSession();  
 
   return (
     <html lang={params.lang}>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>{children}</body>
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        <SessionProvider initialSession={session}>
+          {children}
+        </SessionProvider>
+      </body>
     </html>
   );
 }

@@ -148,7 +148,7 @@ export async function signInWithPassword(formData: FormData) {
       'Sign in failed.',
       error.message
     );
-  } else if (data.user) {
+  } else if (data.session) {
     const cookieStore = await cookies();
     cookieStore.set('preferredSignInView', 'password_signin', { path: '/' });
     redirectPath = getStatusRedirect('/', 'Success!', 'You are now signed in.');

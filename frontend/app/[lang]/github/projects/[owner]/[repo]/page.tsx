@@ -20,6 +20,7 @@ import {
   Unlock,
   TrendingUp
 } from "lucide-react"
+import { useSession } from "@/providers/session-provider"
 
 interface PullRequest {
   number: number
@@ -69,6 +70,7 @@ export default function ProjectDetailPage() {
   const [projectData, setProjectData] = useState<ProjectDetails | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const session = useSession()
 
   const owner = params.owner as string
   const repo = params.repo as string
@@ -88,19 +90,34 @@ export default function ProjectDetailPage() {
       
       let response;
       
-      // Try the general endpoint first with installation_id as query param
-      if (installationId) {
+      // Try the general endpoint first with installation_id as query param      
+      if (installationId) {        
         const urlWithQuery = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${owner}/${repo}/details?installation_id=${installationId}`
-        response = await fetch(urlWithQuery)
+        response = await fetch(urlWithQuery, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+        })
         
         // If that fails, try the installation-specific endpoint
         if (!response.ok) {
           const urlWithPath = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories/${owner}/${repo}/details`
-          response = await fetch(urlWithPath)
+          response = await fetch(urlWithPath, {
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${session?.access_token}`,
+            },
+          })
         }
       } else {
         // If no installation_id, try the general endpoint without query param
-        response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${owner}/${repo}/details`)
+        response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${owner}/${repo}/details`, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+        })
       }
 
       

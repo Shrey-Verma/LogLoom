@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { Database } from '@/utils/supabase/types_db';
+import { cache } from 'react'
 
 // Define a function to create a Supabase client for server-side operations
 // The function takes a cookie store created with next/headers cookies as an argument
@@ -38,3 +39,12 @@ export const createClient = async () => {
     }
   );
 };
+
+export const getServerSession = cache(async () => {
+  const supabaseClient = await createClient()
+
+  const {
+    data: { session },
+  } = await supabaseClient.auth.getSession()
+  return session
+})

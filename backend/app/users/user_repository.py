@@ -1,12 +1,13 @@
 from uuid import UUID
 
-from supabase import PostgrestAPIResponse
-
 from app.auth.supabase.supabase_client import (
     AsyncSupabaseClient,
     supabase_client,
 )
+from app.auth.supabase.supabase_user import SupabaseUser
+from app.users.mapper import map_supabase_user_to_user
 from app.users.user_model import User
+from supabase import PostgrestAPIResponse
 
 
 class UserRepository:
@@ -78,4 +79,25 @@ class UserRepository:
         except Exception as e:
             # Handle potential errors, e.g., multiple users found if not using .single()
             print(f"Error fetching user by email {email}: {e}")
+            return None
+
+    async def create_user(self, user: SupabaseUser) -> User | None:
+        """
+        Creates a new user in the Supabase table.
+
+        Args:
+            user: A User object to be created.
+
+        Returns:
+            A User object if created successfully, otherwise None.
+        """
+        try:
+            response: PostgrestAPIResponse = await (
+                self.client.table(self._TABLE_NAME)
+                .insert(map_supabase_user_to_user(user).model_dump(mode="json"))
+                .execute()
+            )
+            return User.model_validate(response.data[0])
+        except Exception as e:
+            print(f"Error creating user: {e}")
             return None
