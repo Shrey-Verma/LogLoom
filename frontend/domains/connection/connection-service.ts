@@ -25,7 +25,7 @@ export const getGithubConnectionByUser = async (session: Session): Promise<Conne
 }
 
 export const createConnection = async (connectionData: Omit<Connection, 'id'>, session: Session): Promise<Connection> => {  
-  const connetionWithId = {
+  const connectionWithId = {
     id: uuidv4(),
     ...connectionData,
   }
