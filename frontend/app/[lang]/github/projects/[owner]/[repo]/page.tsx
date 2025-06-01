@@ -492,7 +492,7 @@ export default function ProjectDetailPage() {
               <div className="text-center py-8">
                 <Brain className="h-12 w-12 text-gray-300 mx-auto mb-4" />
                 <p className="text-gray-500 mb-4">
-                  Get AI-powered insights about your repository's activity, patterns, and development trends.
+                  Get AI-powered insights about your repository&apos;s activity, patterns, and development trends.
                 </p>
                 <Button 
                   onClick={fetchAISummary}
