@@ -1,15 +1,18 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Github, Plus, Settings, Check } from "lucide-react"
+import { Github, Plus, LogOut, Check } from "lucide-react"
+import Link from "next/link"
 
 export default function DashboardPage() {
   return (
     <div className="container mx-auto py-10 space-y-8">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Dashboard</h1>
-        <Button>
-          <Settings className="mr-2 h-4 w-4" />
-          Settings
+        <Button asChild>
+          <Link href="/signout">
+            <LogOut className="mr-2 h-4 w-4" />
+            Sign Out
+          </Link>
         </Button>
       </div>
 
