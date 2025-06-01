@@ -115,7 +115,7 @@ async def get_repository_details(
         repository = connection.get_repository(owner, repo)
 
         # Get pull requests for statistics
-        pull_requests = connection.get_pull_requests(owner, repo)
+        pull_requests = connection.list_pull_requests(owner, repo)
 
         # Calculate statistics
         total_prs = len(pull_requests)
@@ -135,6 +135,14 @@ async def get_repository_details(
         # Get recent PRs (last 10)
         recent_prs = sorted(pull_requests, key=lambda x: x.created_at, reverse=True)[:10]
 
+        # REMOVE THIS BROKEN CODE:
+        # for pr in pull_requests:
+        #     pr.comments = connection.get_pull_request_comments(owner, repo, pr.number)
+        #     pr.commits = connection.get_pull_request_commits(owner, repo, pr.number)
+        #     pr.reviews = connection.get_pull_request_reviews(owner, repo, pr.number)
+        #     pr.files = connection.get_pull_request_files(owner, repo, pr.number)
+        #     pr.last_commit = connection.get_pull_request_last_commit(owner, repo, pr.number)
+
         return {
             "repository": repository.model_dump(),
             "statistics": {
@@ -148,6 +156,12 @@ async def get_repository_details(
                 "total_deletions": total_deletions,
             },
             "recent_prs": [pr.model_dump() for pr in recent_prs],
+            # REMOVE THESE UNDEFINED VARIABLES:
+            # "comments": comments,
+            # "commits": commits, 
+            # "reviews": reviews,
+            # "files": files,
+            # "last_commit": last_commit,
         }
     except Exception as e:
         logger.error("Error getting repository details for %s/%s: %s", owner, repo, e)
@@ -166,7 +180,7 @@ async def get_installation_repository_details(
         repository = connection.get_repository(owner, repo)
 
         # Get pull requests for statistics
-        pull_requests = connection.get_pull_requests(owner, repo)
+        pull_requests = connection.list_pull_requests(owner, repo)
 
         # Calculate statistics
         total_prs = len(pull_requests)
@@ -185,6 +199,8 @@ async def get_installation_repository_details(
 
         # Get recent PRs (last 10)
         recent_prs = sorted(pull_requests, key=lambda x: x.created_at, reverse=True)[:10]
+
+        # REMOVE THE SAME BROKEN CODE HERE
 
         return {
             "repository": repository.model_dump(),

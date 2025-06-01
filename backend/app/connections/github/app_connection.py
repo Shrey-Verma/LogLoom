@@ -2,13 +2,14 @@ import logging
 import time
 from pathlib import Path
 from typing import Self
+from typing import List
 
 import jwt
 import requests
 from pydantic import BaseModel, Field, PrivateAttr
 from starlette import status
 
-from app.connections.github.models import GitRepository, PullRequest
+from app.connections.github.models import GitRepository, AISummary, PullRequest
 from app.connections.models import ConnectionHealth
 from settings import settings
 
@@ -169,7 +170,9 @@ class GitHubAppConnectionData(BaseModel):
             logger.error(error_msg)
             raise ValueError(error_msg) from None
 
-    def get_pull_requests(self, owner: str, repo: str, state: str = "all") -> list[PullRequest]:
+    def list_pull_requests(
+        self, owner: str, repo: str, state: str = "all"
+    ) -> List[PullRequest]:
         """Get pull requests for a specific repository."""
         try:
             prs = []
@@ -206,18 +209,110 @@ class GitHubAppConnectionData(BaseModel):
     def get_pull_request(self, owner: str, repo: str, pr_number: int) -> PullRequest:
         """Get details for a specific pull request."""
         try:
+            # Get PR details
             response = self._get_session().get(
                 f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}",
                 timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
             )
             response.raise_for_status()
-            return PullRequest.model_validate(response.json())
+            pr_data = response.json()
+
+            return PullRequest.model_validate(pr_data)
         except requests.RequestException as e:
             error_msg = f"Error getting pull request details: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from None
 
-    def get_app_installations(self) -> list[dict]:
+    def get_pull_request_comments(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+        """Get details for a specific pull request."""
+        try:
+            # Get comments for a specific pull request
+            comments_response = self._get_session().get(
+                f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/comments",
+                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
+            )
+            comments_response.raise_for_status()
+            comments = comments_response.json()
+            
+            return PullRequest.model_validate(comments)
+        except requests.RequestException as e:
+            error_msg = f"Error getting pull request comments: {str(e)}"
+            logger.error(error_msg)
+            raise ValueError(error_msg)
+
+    def get_pull_request_commits(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+        """Get details for a specific pull request."""
+        try:
+            # Get commits for a specific pull request
+            commits_response = self._get_session().get(
+                f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/commits",
+                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
+            )
+            commits_response.raise_for_status()
+            commits = commits_response.json()
+            
+            return PullRequest.model_validate(commits)
+        except requests.RequestException as e:
+            error_msg = f"Error getting pull request commits: {str(e)}"
+            logger.error(error_msg)
+            raise ValueError(error_msg)
+    
+    def get_pull_request_reviews(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+        """Get details for a specific pull request."""
+        try:
+            # Get reviews for a specific pull request
+            reviews_response = self._get_session().get(
+                f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/reviews",
+                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
+            )
+            reviews_response.raise_for_status()
+            reviews = reviews_response.json()
+            
+            return PullRequest.model_validate(reviews)
+        except requests.RequestException as e:
+            error_msg = f"Error getting pull request reviews: {str(e)}"
+            logger.error(error_msg)
+            raise ValueError(error_msg)
+
+    def get_pull_request_files(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+        """Get details for a specific pull request."""
+        try:
+            # Get files for a specific pull request
+            files_response = self._get_session().get(
+                f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/files",
+                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,  
+            )
+            files_response.raise_for_status()
+            files = files_response.json()
+            
+            return PullRequest.model_validate(files)
+        except requests.RequestException as e: 
+            error_msg = f"Error getting pull request files: {str(e)}"
+            logger.error(error_msg)
+            raise ValueError(error_msg)
+
+    def get_pull_request_last_commit(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+        try:
+            commits = self.get_pull_request_commits(owner, repo, pr_number).commits
+            last_commit = commits[-1] if commits else {}
+            commit_sha = last_commit.get("sha", "")
+            if commit_sha:
+                commit_details_response = self._get_session().get(
+                    f"https://api.github.com/repos/{owner}/{repo}/commits/{commit_sha}",
+                    timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
+                )
+                commit_details_response.raise_for_status()
+                commit_details = commit_details_response.json()
+            else:
+                commit_details = {}
+                
+            return PullRequest.model_validate(commit_details)
+        except requests.RequestException as e:
+            error_msg = f"Error getting pull request last commit: {str(e)}"
+            logger.error(error_msg)
+            raise ValueError(error_msg)
+
+    def get_app_installations(self) -> List[dict]:
         """Get all installations for the GitHub App (requires App-level authentication)."""
         try:
             jwt_token = self.create_jwt_token()
@@ -239,3 +334,4 @@ class GitHubAppConnectionData(BaseModel):
             error_msg = f"Error getting app installations: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from None
+            

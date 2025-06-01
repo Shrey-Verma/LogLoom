@@ -45,3 +45,8 @@ class GitRepository(BaseModel):
     html_url: str
     clone_url: str
     default_branch: str
+
+class AISummary(BaseModel):
+    """Model representing AI Summary of a GitHub Pull Request."""
+    
+    summary: str

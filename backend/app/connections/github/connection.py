@@ -132,7 +132,9 @@ class GitConnectionData(BaseModel):
             logger.error(error_msg)
             raise ValueError(error_msg) from None
 
-    def get_pull_requests(self, owner: str, repo: str, state: str = "all") -> list[PullRequest]:
+    def list_pull_requests(
+        self, owner: str, repo: str, state: str = "all"
+    ) -> List[PullRequest]:
         """Get pull requests for a specific repository.
 
         Args:

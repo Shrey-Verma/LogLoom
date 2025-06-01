@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     github_app_installation_id: str | None = None
     github_app_name: str | None = None
 
+    openai_api_key: str
+
     class Config:
         env_file = ".env"
 

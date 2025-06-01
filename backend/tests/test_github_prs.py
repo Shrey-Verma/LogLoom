@@ -51,7 +51,7 @@ async def main():
 
             # Get all PRs
             print(f"\n📋 Fetching pull requests for {test_repo.full_name}...")
-            prs = connection.get_pull_requests(owner, repo_name, state="all")
+            prs = connection.list_pull_requests(owner, repo_name, state="all")
 
             if not prs:
                 print("  No pull requests found in this repository.")
