@@ -16,7 +16,7 @@ export const getConnection = async (connectionId: string): Promise<Connection> =
 
 export const getGithubConnectionByUser = async (session: Session): Promise<Connection> => {
   const response = await getUserConnections(session)
-  
+
   const githubConnection = response.find((connection) => connection.connection_provider === 'github')
   if (!githubConnection) {
     throw new Error('No GitHub connection found')
@@ -30,7 +30,7 @@ export const createConnection = async (connectionData: Omit<Connection, 'id'>, s
     ...connectionData,
   }
 
-  const response = await post<Connection>('/connections', { body: connetionWithId, session })
+  const response = await post<Connection>('/connections', { body: connectionWithId, session })
   return response
 }
 
