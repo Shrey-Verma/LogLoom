@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -33,29 +33,11 @@ interface RepositoriesResponse {
 export default function ProjectSelectionPage() {
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const session = useSession()
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  useEffect(() => {
-    // Check for installation_id from URL parameters (after GitHub App setup)
-    const installationId = searchParams.get('installation_id')
-    console.log('installationId', installationId)
-    
-    if (installationId) {
-      // Store the installation ID for future use
-      localStorage.setItem('github_app_installation_id', installationId)
-      
-      // Clean the URL by removing the installation_id parameter
-      const newUrl = window.location.pathname
-      window.history.replaceState({}, '', newUrl)
-    }
-    
-    fetchRepositories()
-  }, [searchParams])
-
-  const fetchRepositories = async () => {
+  const fetchRepositories = useCallback(async () => {
     try {
       setLoading(true)
       
@@ -97,14 +79,31 @@ export default function ProjectSelectionPage() {
       }
       
       setRepositories(data.repositories)
-    } catch (err) {
+    } catch {
       // Network error or other issues - redirect to GitHub setup
       console.log('Error fetching repositories, redirecting to GitHub setup...')
       router.push('/en/github')
     } finally {
       setLoading(false)
     }
-  }
+  }, [session?.access_token, router])
+
+  useEffect(() => {
+    // Check for installation_id from URL parameters (after GitHub App setup)
+    const installationId = searchParams.get('installation_id')
+    console.log('installationId', installationId)
+    
+    if (installationId) {
+      // Store the installation ID for future use
+      localStorage.setItem('github_app_installation_id', installationId)
+      
+      // Clean the URL by removing the installation_id parameter
+      const newUrl = window.location.pathname
+      window.history.replaceState({}, '', newUrl)
+    }
+    
+    fetchRepositories()
+  }, [searchParams, fetchRepositories])
 
   const handleSelectProject = (repository: Repository) => {
     // Navigate to project dashboard or PR list
@@ -138,24 +137,6 @@ export default function ProjectSelectionPage() {
             </Card>
           ))}
         </div>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="container mx-auto p-6">
-        <Card className="max-w-md mx-auto">
-          <CardHeader>
-            <CardTitle className="text-red-600">Error</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-gray-600 mb-4">{error}</p>
-            <Button onClick={fetchRepositories} variant="outline">
-              Try Again
-            </Button>
-          </CardContent>
-        </Card>
       </div>
     )
   }

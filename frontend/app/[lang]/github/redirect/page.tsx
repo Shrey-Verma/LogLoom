@@ -62,7 +62,7 @@ export default function GitHubRedirectPage() {
     }
 
     handleRedirect()
-  }, [router, searchParams])
+  }, [router, searchParams, session?.access_token])
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">

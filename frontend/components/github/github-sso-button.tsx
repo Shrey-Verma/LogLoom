@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/button"
 import { Github } from "lucide-react"
 import { useState } from "react"
 import { useSession } from "@/providers/session-provider"
+
 interface GitHubSSOButtonProps {
   onSuccess?: () => void
   onError?: (error: string) => void
 }
 
-export default function GitHubSSOButton({ onSuccess, onError }: GitHubSSOButtonProps) {
+export default function GitHubSSOButton({ onError }: GitHubSSOButtonProps) {
   const [isLoading, setIsLoading] = useState(false)
   const session = useSession()
 

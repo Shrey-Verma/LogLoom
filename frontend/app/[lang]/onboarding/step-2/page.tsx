@@ -34,7 +34,7 @@ export default function Step2Page() {
             </div>
             <h3 className="mt-4 text-lg font-medium">GitHub Integration</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              We'll use GitHub to sync your repositories and manage your projects. This integration requires read access
+              We&apos;ll use GitHub to sync your repositories and manage your projects. This integration requires read access
               to your repositories.
             </p>
             <Button className="mt-4" variant="outline">

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -8,14 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { 
-  Github, 
   GitPullRequest, 
   MessageSquare, 
   Plus, 
   Minus, 
-  Calendar,
   ExternalLink,
   ArrowLeft,
   Lock,
@@ -81,20 +78,13 @@ export default function ProjectDetailPage() {
   const router = useRouter()
   const [projectData, setProjectData] = useState<ProjectDetails | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [aiSummaryLoading, setAiSummaryLoading] = useState(false)
   const session = useSession()
 
   const owner = params.owner as string
   const repo = params.repo as string
 
-  useEffect(() => {
-    if (owner && repo) {
-      fetchProjectDetails()
-    }
-  }, [owner, repo])
-
-  const fetchProjectDetails = async () => {
+  const fetchProjectDetails = useCallback(async () => {
     try {
       setLoading(true)
       
@@ -146,18 +136,21 @@ export default function ProjectDetailPage() {
 
       const data: ProjectDetails = await response.json()
       setProjectData(data)
-    } catch (err) {
+    } catch {
       // Check if it's a network error or authentication issue
-      if (err instanceof Error && err.message.includes('fetch')) {
-        console.log('Network error, redirecting to GitHub setup...')
-        router.push('/en/github')
-        return
-      }
-      setError(err instanceof Error ? err.message : 'Failed to load project details')
+      console.log('Network error, redirecting to GitHub setup...')
+      router.push('/en/github')
+      return
     } finally {
       setLoading(false)
     }
-  }
+  }, [owner, repo, session?.access_token, router])
+
+  useEffect(() => {
+    if (owner && repo) {
+      fetchProjectDetails()
+    }
+  }, [owner, repo, fetchProjectDetails])
 
   const fetchAISummary = async () => {
     if (!projectData) return;
@@ -263,29 +256,6 @@ export default function ProjectDetailPage() {
                   <Skeleton className="h-4 w-1/2" />
                 </div>
               ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="container mx-auto p-6">
-        <Card className="max-w-md mx-auto">
-          <CardHeader>
-            <CardTitle className="text-red-600">Error</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-gray-600 mb-4">{error}</p>
-            <div className="flex gap-2">
-              <Button onClick={fetchProjectDetails} variant="outline">
-                Try Again
-              </Button>
-              <Button onClick={() => router.push('/en/github/projects')} variant="ghost">
-                Back to Projects
-              </Button>
             </div>
           </CardContent>
         </Card>

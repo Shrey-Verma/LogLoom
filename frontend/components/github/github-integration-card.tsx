@@ -17,7 +17,7 @@ export default function GitHubIntegrationCard() {
           </div>
           <h3 className="mt-3 text-sm font-medium">GitHub Integration</h3>
           <p className="mt-2 text-xs text-muted-foreground">
-            We'll use GitHub to sync your repositories and manage your projects. This integration requires read access
+            We&apos;ll use GitHub to sync your repositories and manage your projects. This integration requires read access
             to your repositories.
           </p>
         </div>

@@ -66,19 +66,27 @@ export async function getGitHubConnectionStatus() {
   }
 }
 
+interface GitHubRepository {
+  id: number
+  name: string
+  full_name: string
+  description: string | null
+  private: boolean
+}
+
 export async function fetchGitHubRepositories() {
-  const token = (await cookies()).get("github_access_token")?.value
-
-  if (!token) {
-    // Instead of throwing an error, return an empty array
-    return []
-  }
-
   try {
-    const response = await fetch("https://api.github.com/user/repos?sort=updated&per_page=50", {
+    const cookieStore = await cookies()
+    const accessToken = cookieStore.get("github_access_token")?.value
+
+    if (!accessToken) {
+      return []
+    }
+
+    const response = await fetch("https://api.github.com/user/repos", {
       headers: {
-        Authorization: `Bearer ${token}`,
-        "User-Agent": "GitHub-Integration-App",
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/vnd.github.v3+json",
       },
     })
 
@@ -87,8 +95,8 @@ export async function fetchGitHubRepositories() {
       return [] // Return empty array on error
     }
 
-    const repos = await response.json()
-    return repos.map((repo: any) => ({
+    const repos: GitHubRepository[] = await response.json()
+    return repos.map((repo) => ({
       id: repo.id,
       name: repo.name,
       fullName: repo.full_name,

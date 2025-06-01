@@ -33,14 +33,14 @@ export default function GitHubIntegrationPage() {
             router.push('/en/github/projects')
           }
         }
-      } catch (error) {
+      } catch {
         // If there's an error, stay on this page to allow connection setup
         console.log('No existing GitHub connection found')
       }
     }
 
     checkExistingAccess()
-  }, [router])
+  }, [router, session?.access_token])
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
