@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Github } from "lucide-react"
 import { useState } from "react"
 import { useSession } from "@/providers/session-provider"
+import { useRouter } from "next/navigation"
 
 interface GitHubSSOButtonProps {
   onSuccess?: () => void
@@ -13,6 +14,7 @@ interface GitHubSSOButtonProps {
 export default function GitHubSSOButton({ onError }: GitHubSSOButtonProps) {
   const [isLoading, setIsLoading] = useState(false)
   const session = useSession()
+  const router = useRouter()
 
   const handleGitHubSSO = async () => {
     setIsLoading(true)
@@ -31,7 +33,7 @@ export default function GitHubSSOButton({ onError }: GitHubSSOButtonProps) {
         const repoData = await repoResponse.json()
         if (repoData.repositories && repoData.repositories.length > 0) {
           // We already have access, redirect to projects page
-          window.location.href = '/en/github/projects'
+          router.push('/en/github/projects')
           return
         }
       }
@@ -54,8 +56,8 @@ export default function GitHubSSOButton({ onError }: GitHubSSOButtonProps) {
       // Store the current URL to redirect back after installation
       localStorage.setItem('github_sso_redirect', '/en/github/projects')
       
-      // Redirect to GitHub App installation
-      window.location.href = installUrl
+      // Redirect to GitHub App installation using router.push for external URLs
+      router.push(installUrl)
       
     } catch (error) {
       console.error('GitHub SSO error:', error)
