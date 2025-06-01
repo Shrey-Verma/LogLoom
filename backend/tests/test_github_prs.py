@@ -7,14 +7,14 @@ from pathlib import Path
 backend_dir = Path(__file__).resolve().parent.parent
 sys.path.append(str(backend_dir))
 
-from app.connections.github.app_connection import GitHubAppConnectionData
+from app.connections.github.app_connection import GithubAppConnection
 
 
 async def main():
     try:
         # Create GitHub App connection using your installation
         print("Connecting to GitHub using GitHub App...")
-        connection = GitHubAppConnectionData.from_installation_id("68627705")
+        connection = GithubAppConnection.from_installation_id("68627705")
         print("✅ Successfully connected to GitHub App!")
 
         # First, let's see what repositories we have access to
@@ -42,7 +42,7 @@ async def main():
 
             # Get repository details
             repository = connection.get_repository(owner, repo_name)
-            print(f"\nRepository Details:")
+            print("\nRepository Details:")
             print(f"  Name: {repository.name}")
             print(f"  Full Name: {repository.full_name}")
             print(f"  Private: {'Yes' if repository.private else 'No'}")
@@ -69,7 +69,7 @@ async def main():
             closed_prs = [pr for pr in prs if pr.state == "closed"]
             merged_prs = [pr for pr in prs if pr.merged_at is not None]
 
-            print(f"\n📊 PR Statistics:")
+            print("\n📊 PR Statistics:")
             print(f"  Total PRs: {len(prs)}")
             print(f"  Open PRs: {len(open_prs)}")
             print(f"  Closed PRs: {len(closed_prs)}")
@@ -78,7 +78,7 @@ async def main():
             # Print details of recent PRs (limit to 5 for readability)
             recent_prs = sorted(prs, key=lambda x: x.created_at, reverse=True)[:5]
 
-            print(f"\n🔥 Most Recent Pull Requests (showing up to 5):")
+            print("\n🔥 Most Recent Pull Requests (showing up to 5):")
             print("=" * 80)
             for pr in recent_prs:
                 status_emoji = "🟢" if pr.state == "open" else ("🟣" if pr.merged_at else "🔴")
@@ -104,7 +104,7 @@ async def main():
             total_deletions = sum(pr.deletions for pr in prs)
             total_files_changed = sum(pr.changed_files for pr in prs)
 
-            print(f"\n📈 Activity Metrics:")
+            print("\n📈 Activity Metrics:")
             print(f"  Total comments across all PRs: {total_comments}")
             print(f"  Total lines added: +{total_additions}")
             print(f"  Total lines deleted: -{total_deletions}")
@@ -118,7 +118,7 @@ async def main():
                 print(f"  Successfully fetched PR #{specific_pr.number}: {specific_pr.title}")
 
         # Test connection health
-        print(f"\n🏥 Testing connection health...")
+        print("\n🏥 Testing connection health...")
         health = connection.check_connection_health()
         if health.healthy:
             print("✅ Connection is healthy!")
@@ -126,7 +126,7 @@ async def main():
             print(f"❌ Connection issue: {health.error}")
 
     except Exception as e:
-        print(f"❌ Error: {str(e)}")
+        print(f"❌ Error: {e!s}")
         print("\n🔧 Troubleshooting tips:")
         print("  1. Make sure your .env file has the correct GitHub App credentials")
         print("  2. Verify your GitHub App is installed on repositories")

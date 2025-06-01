@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
 
 from app.auth.authenticate import authenticate
-from app.connections.github.app_connection import GitHubAppConnectionData
+from app.connections.github.app_connection import GithubAppConnection
 from settings import settings
 
 logger = logging.getLogger(__name__)
@@ -38,9 +38,7 @@ async def get_github_app_repositories() -> dict[str, Any]:
         if not settings.github_app_installation_id:
             raise HTTPException(status_code=401, detail="No GitHub App installation configured")
 
-        connection = GitHubAppConnectionData.from_installation_id(
-            settings.github_app_installation_id
-        )
+        connection = GithubAppConnection.from_installation_id(settings.github_app_installation_id)
         repositories = connection.list_repositories()
         return {
             "repositories": [repo.model_dump() for repo in repositories],
@@ -57,7 +55,7 @@ async def list_github_app_installations() -> dict[str, Any]:
     """List all GitHub App installations."""
     try:
         # This requires App-level authentication (JWT)
-        connection = GitHubAppConnectionData.get_installation_access_token()
+        connection = GithubAppConnection.get_installation_access_token()
         installations = connection.get_app_installations()
         return {"installations": installations}
     except Exception as e:
@@ -69,7 +67,7 @@ async def list_github_app_installations() -> dict[str, Any]:
 async def get_installation_repositories(installation_id: str) -> dict[str, Any]:
     """Get repositories for a specific installation."""
     try:
-        connection = GitHubAppConnectionData.from_installation_id(installation_id)
+        connection = GithubAppConnection.from_installation_id(installation_id)
         repositories = connection.list_repositories()
         return {
             "repositories": [repo.model_dump() for repo in repositories],
@@ -84,7 +82,7 @@ async def get_installation_repositories(installation_id: str) -> dict[str, Any]:
 async def check_installation_health(installation_id: str) -> dict[str, Any]:
     """Check the health of a GitHub App installation."""
     try:
-        connection = GitHubAppConnectionData.from_installation_id(installation_id)
+        connection = GithubAppConnection.from_installation_id(installation_id)
         health = connection.check_connection_health()
         return {
             "installation_id": installation_id,
@@ -107,7 +105,7 @@ async def get_repository_details(
         if not inst_id:
             raise HTTPException(status_code=401, detail="No GitHub App installation configured")
 
-        connection = GitHubAppConnectionData.from_installation_id(inst_id)
+        connection = GithubAppConnection.from_installation_id(inst_id)
 
         # Get repository details
         repository = connection.get_repository(owner, repo)
@@ -158,7 +156,7 @@ async def get_installation_repository_details(
 ) -> dict[str, Any]:
     """Get detailed information about a specific repository for a specific installation."""
     try:
-        connection = GitHubAppConnectionData.from_installation_id(installation_id)
+        connection = GithubAppConnection.from_installation_id(installation_id)
 
         # Get repository details
         repository = connection.get_repository(owner, repo)
@@ -282,7 +280,7 @@ async def github_app_setup_callback(
             raise HTTPException(status_code=400, detail="Installation ID is required")
 
         # Verify the installation exists and is accessible
-        connection = GitHubAppConnectionData.from_installation_id(installation_id)
+        connection = GithubAppConnection.from_installation_id(installation_id)
         health = connection.check_connection_health()
 
         if not health.healthy:

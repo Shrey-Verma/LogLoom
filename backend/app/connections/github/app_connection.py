@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 AUTH_REQUEST_TIMEOUT_SECONDS = 10
 
 
-class GitHubAppConnectionData(BaseModel):
+class GithubAppConnection(BaseModel):
     """GitHub App connection data model for SSO authentication."""
 
     installation_access_token: str
