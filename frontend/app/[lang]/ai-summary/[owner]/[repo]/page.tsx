@@ -245,53 +245,91 @@ export default function ProjectAISummaryPage() {
         return;
       }
       
-      console.log('🚀 STEP 2: Generating fresh AI summary (not found in Supabase)...');
+      console.log('🚀 STEP 2: Fetching detailed PR data for the selected week...');
       
-      const summaryData = {
-        repository: projectData.repository,
-        statistics: projectData.statistics,
+      // Get detailed PR data for the specific week period
+      const installationId = localStorage.getItem('github_app_installation_id');
+      let detailedPRResponse;
+      
+      if (installationId) {
+        const detailedPRUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${projectData.repository.full_name.split('/')[0]}/${projectData.repository.full_name.split('/')[1]}/prs/detailed?start_date=${encodeURIComponent(week.startDateISO)}&end_date=${encodeURIComponent(week.endDateISO)}&installation_id=${installationId}`;
+        
+        detailedPRResponse = await fetch(detailedPRUrl, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+        });
+      } else {
+        const detailedPRUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${projectData.repository.full_name.split('/')[0]}/${projectData.repository.full_name.split('/')[1]}/prs/detailed?start_date=${encodeURIComponent(week.startDateISO)}&end_date=${encodeURIComponent(week.endDateISO)}`;
+        
+        detailedPRResponse = await fetch(detailedPRUrl, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+        });
+      }
+
+      if (!detailedPRResponse.ok) {
+        console.error('🔥 ERROR: Failed to fetch detailed PR data:', detailedPRResponse.status);
+        throw new Error(`Failed to fetch detailed PR data: ${detailedPRResponse.status}`);
+      }
+
+      const detailedPRData = await detailedPRResponse.json();
+      console.log('✅ DETAILED PR DATA SUCCESS: Fetched comprehensive PR information');
+      console.log(`   Found ${detailedPRData.total_prs_found} PRs in this week`);
+      console.log(`   Total additions: +${detailedPRData.period_statistics.total_additions}`);
+      console.log(`   Total deletions: -${detailedPRData.period_statistics.total_deletions}`);
+      console.log(`   Files changed: ${detailedPRData.period_statistics.total_files_changed}`);
+      
+      console.log('🚀 STEP 3: Generating enhanced AI summary with detailed PR data...');
+      
+      // Prepare enhanced data for AI summary
+      const enhancedSummaryData = {
+        repository: detailedPRData.repository,
+        period_statistics: detailedPRData.period_statistics,
         week_data: {
           title: week.title,
           start_date: week.startDateISO,
           end_date: week.endDateISO,
-          description: week.description
+          description: week.description,
+          details: week.details
         },
-        recent_prs_sample: projectData.recent_prs.slice(0, 5).map(pr => ({
-          title: pr.title,
-          state: pr.state,
-          author: pr.author,
-          created_at: pr.created_at,
-          merged_at: pr.merged_at,
-          comments: pr.comments,
-          additions: pr.additions,
-          deletions: pr.deletions
-        }))
+        detailed_prs: detailedPRData.pull_requests,
+        context: {
+          week_id: week.id,
+          week_status: week.status,
+          analysis_type: "detailed_weekly_summary",
+          total_prs_in_period: detailedPRData.total_prs_found
+        }
       };
       
-      // Generate AI summary
-      console.log('🧠 AI GENERATION: Calling OpenAI API for new summary...');
+      // Generate AI summary with enhanced data
+      console.log('🧠 AI GENERATION: Calling OpenAI API with enhanced PR data and code diffs...');
       const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/ai-summary`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session?.access_token}`,
         },
-        body: JSON.stringify(summaryData)
+        body: JSON.stringify(enhancedSummaryData)
       });
       
       if (response.ok) {
         const aiSummary = await response.json();
         const summaryText = aiSummary.ai_summary || "AI summary generated successfully.";
-        console.log('✅ AI GENERATION SUCCESS: New summary created!');
+        console.log('✅ AI GENERATION SUCCESS: Enhanced summary created with detailed PR analysis!');
         console.log(`   Summary length: ${summaryText.length} characters`);
         console.log(`   Model used: ${aiSummary.model || 'unknown'}`);
+        console.log(`   Token usage: ${JSON.stringify(aiSummary.token_usage || {})}`);
         
         // Update the week with the AI summary
         week.aiSummary = summaryText;
         setSelectedWeek({...week});
         
-        // Save to database
-        console.log('💾 STEP 3: Saving new AI summary to Supabase...');
+        // Save to database with enhanced metadata
+        console.log('💾 STEP 4: Saving enhanced AI summary to Supabase...');
         try {
           const saveData = {
             repository_owner: projectData.repository.full_name.split('/')[0],
@@ -305,19 +343,36 @@ export default function ProjectAISummaryPage() {
             ai_summary: summaryText,
             ai_model: aiSummary.model || 'unknown',
             project_statistics: {
-              total_prs: projectData.statistics.total_prs,
-              open_prs: projectData.statistics.open_prs,
-              merged_prs: projectData.statistics.merged_prs,
-              recent_prs_30_days: projectData.statistics.recent_prs_30_days,
-              total_comments: projectData.statistics.total_comments,
-              total_additions: projectData.statistics.total_additions,
-              total_deletions: projectData.statistics.total_deletions
+              // Enhanced period-specific statistics
+              period_total_prs: detailedPRData.period_statistics.total_prs,
+              period_open_prs: detailedPRData.period_statistics.open_prs,
+              period_merged_prs: detailedPRData.period_statistics.merged_prs,
+              period_closed_prs: detailedPRData.period_statistics.closed_prs,
+              period_draft_prs: detailedPRData.period_statistics.draft_prs,
+              period_total_additions: detailedPRData.period_statistics.total_additions,
+              period_total_deletions: detailedPRData.period_statistics.total_deletions,
+              period_total_files_changed: detailedPRData.period_statistics.total_files_changed,
+              period_total_comments: detailedPRData.period_statistics.total_comments,
+              period_total_review_comments: detailedPRData.period_statistics.total_review_comments,
+              // Keep original project statistics for context
+              project_total_prs: projectData.statistics.total_prs,
+              project_open_prs: projectData.statistics.open_prs,
+              project_merged_prs: projectData.statistics.merged_prs,
+              project_recent_prs_30_days: projectData.statistics.recent_prs_30_days,
+              project_total_comments: projectData.statistics.total_comments,
+              project_total_additions: projectData.statistics.total_additions,
+              project_total_deletions: projectData.statistics.total_deletions
             },
             generated_at: new Date().toISOString(),
             metadata: {
               week_description: week.description,
               week_details: week.details,
-              prs_in_period: summaryData.recent_prs_sample.length
+              analysis_type: "enhanced_detailed_summary",
+              prs_analyzed: detailedPRData.total_prs_found,
+              has_code_diffs: true,
+              has_pr_comments: detailedPRData.pull_requests.some((pr: any) => pr.comments && pr.comments.length > 0),
+              token_usage: aiSummary.token_usage || {},
+              date_range: detailedPRData.period_statistics.date_range
             }
           };
 
@@ -332,10 +387,10 @@ export default function ProjectAISummaryPage() {
 
           if (!saveResponse.ok) {
             const errorText = await saveResponse.text();
-            console.error('🔥 SUPABASE SAVE ERROR: Failed to save AI summary to database:', errorText);
+            console.error('🔥 SUPABASE SAVE ERROR: Failed to save enhanced AI summary to database:', errorText);
           } else {
             const saveResult = await saveResponse.json();
-            console.log('✅ SUPABASE SAVE SUCCESS: AI summary saved to database!');
+            console.log('✅ SUPABASE SAVE SUCCESS: Enhanced AI summary saved to database!');
             console.log(`   Saved with ID: ${saveResult.id}`);
             console.log('🔄 Next time this week is selected, it will load from Supabase cache');
           }
@@ -351,12 +406,12 @@ export default function ProjectAISummaryPage() {
         setSelectedWeek({...week});
       }
     } catch (error) {
-      console.error('💥 CRITICAL ERROR in AI summary flow:', error);
+      console.error('💥 CRITICAL ERROR in enhanced AI summary flow:', error);
       week.aiSummary = "Error generating AI summary. Please check your connection and try again.";
       setSelectedWeek({...week});
     } finally {
       setAiSummaryLoading(false);
-      console.log('🏁 AI SUMMARY FLOW COMPLETED');
+      console.log('🏁 ENHANCED AI SUMMARY FLOW COMPLETED');
     }
   };
 
@@ -624,12 +679,17 @@ export default function ProjectAISummaryPage() {
                     <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-lg border">
                       <div className="flex items-center justify-center space-x-2">
                         <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
-                        <span className="text-gray-600">Analyzing project data and generating insights...</span>
+                        <span className="text-gray-600">Analyzing detailed PR data, code diffs, and generating enhanced insights...</span>
                       </div>
                       <div className="mt-4 space-y-2">
+                        <div className="text-xs text-center text-gray-500 mb-2">Processing pull requests for this week...</div>
                         <div className="h-3 bg-gray-200 rounded-full animate-pulse"></div>
                         <div className="h-3 bg-gray-200 rounded-full animate-pulse w-3/4"></div>
                         <div className="h-3 bg-gray-200 rounded-full animate-pulse w-1/2"></div>
+                      </div>
+                      <div className="mt-4 text-xs text-center text-gray-500">
+                        🔍 Fetching file changes and code diffs<br/>
+                        🧠 Generating AI analysis with enhanced context
                       </div>
                     </div>
                   ) : selectedWeek.aiSummary ? (

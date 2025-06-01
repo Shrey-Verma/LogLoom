@@ -217,7 +217,7 @@ class GithubAppConnection(BaseModel):
             logger.error(error_msg)
             raise ValueError(error_msg) from None
 
-    def get_pull_request_comments(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+    def get_pull_request_comments(self, owner: str, repo: str, pr_number: int) -> list[dict]:
         """Get comments for a specific pull request."""
         try:
             response = self._get_session().get(
@@ -226,13 +226,13 @@ class GithubAppConnection(BaseModel):
             )
             response.raise_for_status()
             comments = response.json()
-            return PullRequest.model_validate(comments)
+            return comments  # Return raw comments list instead of trying to validate as PullRequest
         except requests.RequestException as e:
             error_msg = f"Error getting pull request comments: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from e
 
-    def get_pull_request_commits(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+    def get_pull_request_commits(self, owner: str, repo: str, pr_number: int) -> list[dict]:
         """Get commits for a specific pull request."""
         try:
             response = self._get_session().get(
@@ -241,13 +241,13 @@ class GithubAppConnection(BaseModel):
             )
             response.raise_for_status()
             commits = response.json()
-            return PullRequest.model_validate(commits)
+            return commits  # Return raw commits list
         except requests.RequestException as e:
             error_msg = f"Error getting pull request commits: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from e
 
-    def get_pull_request_reviews(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+    def get_pull_request_reviews(self, owner: str, repo: str, pr_number: int) -> list[dict]:
         """Get reviews for a specific pull request."""
         try:
             response = self._get_session().get(
@@ -256,13 +256,13 @@ class GithubAppConnection(BaseModel):
             )
             response.raise_for_status()
             reviews = response.json()
-            return PullRequest.model_validate(reviews)
+            return reviews  # Return raw reviews list
         except requests.RequestException as e:
             error_msg = f"Error getting pull request reviews: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from e
 
-    def get_pull_request_files(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+    def get_pull_request_files(self, owner: str, repo: str, pr_number: int) -> list[dict]:
         """Get files for a specific pull request."""
         try:
             response = self._get_session().get(
@@ -271,22 +271,17 @@ class GithubAppConnection(BaseModel):
             )
             response.raise_for_status()
             files = response.json()
-            return PullRequest.model_validate(files)
+            return files  # Return raw files list
         except requests.RequestException as e:
             error_msg = f"Error getting pull request files: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from e
 
-    def get_pull_request_last_commit(self, owner: str, repo: str, pr_number: int) -> PullRequest:
+    def get_pull_request_last_commit(self, owner: str, repo: str, pr_number: int) -> dict | None:
         """Get last commit for a specific pull request."""
         try:
             # Get the commits for the PR
-            response = self._get_session().get(
-                f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/commits",
-                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
-            )
-            response.raise_for_status()
-            commits = response.json()
+            commits = self.get_pull_request_commits(owner, repo, pr_number)
 
             if commits:
                 # Get details of the last commit
@@ -297,9 +292,9 @@ class GithubAppConnection(BaseModel):
                 )
                 commit_response.raise_for_status()
                 commit_details = commit_response.json()
-                return PullRequest.model_validate(commit_details)
+                return commit_details  # Return raw commit details
             else:
-                return PullRequest.model_validate({})
+                return None
         except requests.RequestException as e:
             error_msg = f"Error getting pull request last commit: {e!s}"
             logger.error(error_msg)

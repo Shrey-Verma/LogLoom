@@ -210,6 +210,170 @@ async def get_installation_repository_details(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
+@router.get("/repositories/{owner}/{repo}/prs/detailed")
+async def get_detailed_prs_for_period(
+    owner: str, 
+    repo: str, 
+    start_date: str,
+    end_date: str,
+    installation_id: str | None = None
+) -> dict[str, Any]:
+    """Get detailed PR information including diffs for a specific date range."""
+    try:
+        # Use provided installation_id or fall back to default from settings
+        inst_id = installation_id or settings.github_app_installation_id
+        if not inst_id:
+            raise HTTPException(status_code=401, detail="No GitHub App installation configured")
+
+        connection = GithubAppConnection.from_installation_id(inst_id)
+
+        # Parse date range
+        try:
+            start_dt = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
+            end_dt = datetime.fromisoformat(end_date.replace("Z", "+00:00"))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=f"Invalid date format: {e}")
+
+        # Get all pull requests
+        all_prs = connection.list_pull_requests(owner, repo, state="all")
+
+        # Filter PRs by date range (PRs created OR updated OR merged in this period)
+        filtered_prs = []
+        for pr in all_prs:
+            pr_in_range = False
+            
+            # Check if PR was created in this period
+            if start_dt <= pr.created_at <= end_dt:
+                pr_in_range = True
+            
+            # Check if PR was updated in this period
+            elif start_dt <= pr.updated_at <= end_dt:
+                pr_in_range = True
+            
+            # Check if PR was merged in this period
+            elif pr.merged_at and start_dt <= pr.merged_at <= end_dt:
+                pr_in_range = True
+            
+            if pr_in_range:
+                filtered_prs.append(pr)
+
+        # Get detailed information for each PR including files and diffs
+        detailed_prs = []
+        for pr in filtered_prs:
+            try:
+                # Use existing connection methods (now properly fixed)
+                files_raw = connection.get_pull_request_files(owner, repo, pr.number)
+                comments_raw = connection.get_pull_request_comments(owner, repo, pr.number)
+
+                # Process files and get diff information
+                files_info = []
+                for file in files_raw:
+                    file_info = {
+                        "filename": file.get("filename"),
+                        "status": file.get("status"),  # added, modified, removed, renamed
+                        "additions": file.get("additions", 0),
+                        "deletions": file.get("deletions", 0),
+                        "changes": file.get("changes", 0),
+                        "patch": file.get("patch", "")[:2000] if file.get("patch") else "",  # Limit patch size
+                    }
+                    files_info.append(file_info)
+
+                # Process comments
+                pr_comments = []
+                for comment in comments_raw[:10]:  # Limit to 10 comments
+                    comment_info = {
+                        "user": comment.get("user", {}).get("login", ""),
+                        "body": comment.get("body", "")[:500],  # Limit comment length
+                        "created_at": comment.get("created_at", ""),
+                        "path": comment.get("path", ""),
+                        "line": comment.get("line"),
+                    }
+                    pr_comments.append(comment_info)
+
+                detailed_pr = {
+                    "number": pr.number,
+                    "title": pr.title,
+                    "body": pr.body[:1000] if pr.body else "",  # Limit body length
+                    "state": pr.state,
+                    "created_at": pr.created_at.isoformat(),
+                    "updated_at": pr.updated_at.isoformat(),
+                    "merged_at": pr.merged_at.isoformat() if pr.merged_at else None,
+                    "author": pr.user.login,
+                    "html_url": pr.html_url,
+                    "comments_count": pr.comments,
+                    "review_comments": pr.review_comments,
+                    "commits": pr.commits,
+                    "additions": pr.additions,
+                    "deletions": pr.deletions,
+                    "changed_files": pr.changed_files,
+                    "merged": pr.merged,
+                    "draft": pr.draft,
+                    "files": files_info,
+                    "comments": pr_comments,
+                }
+                detailed_prs.append(detailed_pr)
+
+            except Exception as e:
+                logger.warning("Error getting detailed info for PR #%s: %s", pr.number, e)
+                # Add basic PR info even if detailed fetch fails
+                basic_pr = {
+                    "number": pr.number,
+                    "title": pr.title,
+                    "body": pr.body[:1000] if pr.body else "",
+                    "state": pr.state,
+                    "created_at": pr.created_at.isoformat(),
+                    "updated_at": pr.updated_at.isoformat(),
+                    "merged_at": pr.merged_at.isoformat() if pr.merged_at else None,
+                    "author": pr.user.login,
+                    "html_url": pr.html_url,
+                    "comments_count": pr.comments,
+                    "review_comments": pr.review_comments,
+                    "commits": pr.commits,
+                    "additions": pr.additions,
+                    "deletions": pr.deletions,
+                    "changed_files": pr.changed_files,
+                    "merged": pr.merged,
+                    "draft": pr.draft,
+                    "files": [],
+                    "comments": [],
+                    "error": f"Could not fetch detailed info: {str(e)}"
+                }
+                detailed_prs.append(basic_pr)
+
+        # Calculate period statistics
+        period_stats = {
+            "total_prs": len(detailed_prs),
+            "open_prs": len([pr for pr in detailed_prs if pr["state"] == "open"]),
+            "merged_prs": len([pr for pr in detailed_prs if pr.get("merged_at")]),
+            "closed_prs": len([pr for pr in detailed_prs if pr["state"] == "closed" and not pr.get("merged_at")]),
+            "draft_prs": len([pr for pr in detailed_prs if pr.get("draft", False)]),
+            "total_additions": sum(pr.get("additions", 0) for pr in detailed_prs),
+            "total_deletions": sum(pr.get("deletions", 0) for pr in detailed_prs),
+            "total_files_changed": sum(pr.get("changed_files", 0) for pr in detailed_prs),
+            "total_comments": sum(pr.get("comments_count", 0) for pr in detailed_prs),
+            "total_review_comments": sum(pr.get("review_comments", 0) for pr in detailed_prs),
+            "date_range": {
+                "start": start_date,
+                "end": end_date,
+            }
+        }
+
+        return {
+            "repository": {
+                "owner": owner,
+                "name": repo,
+                "full_name": f"{owner}/{repo}"
+            },
+            "period_statistics": period_stats,
+            "pull_requests": detailed_prs,
+            "total_prs_found": len(detailed_prs),
+        }
+
+    except Exception as e:
+        logger.error("Error getting detailed PRs for %s/%s: %s", owner, repo, e)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
 async def handle_installation_event(event_data: dict[str, Any]) -> dict[str, Any]:
     """Handle GitHub App installation events."""
     action = event_data.get("action")
