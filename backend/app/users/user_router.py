@@ -1,10 +1,11 @@
 from uuid import UUID
 
+from fastapi import APIRouter, Depends, HTTPException
+
 from app.auth.authenticate import authenticate
 from app.auth.user_profile import UserFromAuthDep
 from app.users.user_model import User
 from app.users.user_repository import UserRepository
-from fastapi import APIRouter, Depends, HTTPException
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -15,11 +16,8 @@ def get_user_repository() -> UserRepository:
 
 
 @router.get("/{user_id}", dependencies=[Depends(authenticate)])
-async def get_user(
-    user_id: UUID, user_repo: UserRepository = Depends(get_user_repository)
-) -> User:
-    """
-    Get a user by their ID.
+async def get_user(user_id: UUID, user_repo: UserRepository = Depends(get_user_repository)) -> User:
+    """Get a user by their ID.
 
     Args:
         user_id: The UUID of the user to retrieve.
@@ -30,6 +28,7 @@ async def get_user(
 
     Raises:
         HTTPException: 404 if user not found.
+
     """
     user = await user_repo.get_user(user_id)
     if not user:
@@ -41,8 +40,7 @@ async def get_user(
 async def create_user(
     user: UserFromAuthDep, user_repo: UserRepository = Depends(get_user_repository)
 ) -> User:
-    """
-    Create a new user.
+    """Create a new user.
 
     Args:
         user: User object to create.
@@ -53,6 +51,7 @@ async def create_user(
 
     Raises:
         HTTPException: 500 if user creation fails.
+
     """
     existing_user = await user_repo.get_user_by_email(user.email or "")
     if existing_user:

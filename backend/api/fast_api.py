@@ -1,9 +1,10 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
 from api.events import lifespan
 from api.github_app import router as github_app_router
 from api.main_app import router as main_app_router
 from app.users.user_router import router as user_router
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 
 def create_app() -> FastAPI:

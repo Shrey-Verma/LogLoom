@@ -1,12 +1,13 @@
 import logging
-from typing import List, Self
+from typing import Self
 
 import requests
+from pydantic import BaseModel, PrivateAttr
+from starlette import status
+
 from app.connections.github.models import GitRepository, PullRequest
 from app.connections.models import ConnectionHealth, OAuthConfig, OAuthParams
-from pydantic import BaseModel, PrivateAttr
 from settings import settings
-from starlette import status
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ class GitConnectionData(BaseModel):
             return ConnectionHealth(healthy=True, error=None)
 
         except requests.RequestException as e:
-            error_msg = f"Error checking Git connection: {str(e)}"
+            error_msg = f"Error checking Git connection: {e!s}"
             logger.error(error_msg)
             return ConnectionHealth(healthy=False, error=error_msg)
 
@@ -72,7 +73,7 @@ class GitConnectionData(BaseModel):
             )
         return self._session
 
-    def list_repositories(self) -> List[GitRepository]:
+    def list_repositories(self) -> list[GitRepository]:
         """List repositories accessible to the authenticated user."""
         try:
             response = self._get_session().get(
@@ -83,9 +84,9 @@ class GitConnectionData(BaseModel):
             response.raise_for_status()
             return [GitRepository.model_validate(repo) for repo in response.json()]
         except requests.RequestException as e:
-            error_msg = f"Error listing repositories: {str(e)}"
+            error_msg = f"Error listing repositories: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(error_msg) from None
 
     @classmethod
     def oauth_flow(cls, code: str, code_verifier: str | None = None) -> Self:
@@ -97,9 +98,7 @@ class GitConnectionData(BaseModel):
         client_secret = settings.git_client_secret
 
         if not client_id or not client_secret:
-            err_msg = (
-                "Error retrieving Git credentials, missing client_id or client_secret."
-            )
+            err_msg = "Error retrieving Git credentials, missing client_id or client_secret."
             raise ValueError(err_msg)
 
         data = {
@@ -129,19 +128,18 @@ class GitConnectionData(BaseModel):
             response.raise_for_status()
             return GitRepository.model_validate(response.json())
         except requests.RequestException as e:
-            error_msg = f"Error getting repository details: {str(e)}"
+            error_msg = f"Error getting repository details: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(error_msg) from None
 
-    def get_pull_requests(
-        self, owner: str, repo: str, state: str = "all"
-    ) -> List[PullRequest]:
+    def get_pull_requests(self, owner: str, repo: str, state: str = "all") -> list[PullRequest]:
         """Get pull requests for a specific repository.
 
         Args:
             owner: Repository owner (user or organization)
             repo: Repository name
             state: PR state to filter by ('open', 'closed', 'all')
+
         """
         try:
             prs = []
@@ -171,9 +169,9 @@ class GitConnectionData(BaseModel):
             return prs
 
         except requests.RequestException as e:
-            error_msg = f"Error getting pull requests: {str(e)}"
+            error_msg = f"Error getting pull requests: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(error_msg) from None
 
     def get_pull_request(self, owner: str, repo: str, pr_number: int) -> PullRequest:
         """Get details for a specific pull request."""
@@ -185,6 +183,6 @@ class GitConnectionData(BaseModel):
             response.raise_for_status()
             return PullRequest.model_validate(response.json())
         except requests.RequestException as e:
-            error_msg = f"Error getting pull request details: {str(e)}"
+            error_msg = f"Error getting pull request details: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(error_msg) from None

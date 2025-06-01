@@ -1,10 +1,11 @@
 import logging
 
-from app.auth.authenticate import authenticate
 from fastapi import (
     APIRouter,
     Depends,
 )
+
+from app.auth.authenticate import authenticate
 
 router = APIRouter(
     prefix="",

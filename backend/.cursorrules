@@ -83,12 +83,12 @@ concerns etc.
 - The apps folder contains the FastAPI application with routes, endpoints and some utility functions.
 - The knowledge_bases folder contains the logic for managing the files/folders indexed by users that will
   be later used for RAG in the workflow builder.
-- The stackflow folder contains the logic for the nodes of the workflow builder as well as the execution
+- The backend folder contains the logic for the nodes of the workflow builder as well as the execution
   logic for the workflow itself. Some important classes used in the worflow are:
   - ReactFlow: This is the object that contains the workflow that the user builds in the frontend. It contains:
     - list[ReactFlowNode]: Contains the data for each node in the workflow.
     - list[ReactFlowEdge]: Contains the data for each edge in the workflow.
-  - StackFlow: This is the class that is responsible for building and executing the workflow. It uses the ReactFlow
+  - backend: This is the class that is responsible for building and executing the workflow. It uses the ReactFlow
     object to build the workflow and the FlowNode and FlowEdge classes to execute the workflow.
     - FlowNode: This is the class that represents a node in the workflow. It contains the data for the node, as well as
       the logic for executing the node.

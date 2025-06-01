@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel
 
@@ -9,7 +8,7 @@ class GitUser(BaseModel):
 
     login: str
     id: int
-    avatar_url: Optional[str]
+    avatar_url: str | None
     html_url: str
 
 
@@ -21,12 +20,13 @@ class PullRequest(BaseModel):
     state: str
     created_at: datetime
     updated_at: datetime
+    merged_at: datetime | None = None
     html_url: str
     user: GitUser
-    body: Optional[str]
+    body: str | None
     draft: bool
     merged: bool
-    mergeable: Optional[bool]
+    mergeable: bool | None
     comments: int
     review_comments: int
     commits: int
@@ -40,7 +40,7 @@ class GitRepository(BaseModel):
 
     name: str
     full_name: str
-    description: Optional[str]
+    description: str | None
     private: bool
     html_url: str
     clone_url: str

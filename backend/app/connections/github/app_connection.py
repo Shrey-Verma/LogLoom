@@ -1,15 +1,16 @@
 import logging
 import time
-from typing import List, Self
 from pathlib import Path
+from typing import Self
 
 import jwt
 import requests
+from pydantic import BaseModel, Field, PrivateAttr
+from starlette import status
+
 from app.connections.github.models import GitRepository, PullRequest
 from app.connections.models import ConnectionHealth
-from pydantic import BaseModel, PrivateAttr
 from settings import settings
-from starlette import status
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,7 @@ class GitHubAppConnectionData(BaseModel):
     """GitHub App connection data model for SSO authentication."""
 
     installation_access_token: str
-    token_type: str = "token"
+    token_type: str = Field(default="token", description="GitHub token type")
     expires_at: str | None = None
     installation_id: str | None = None
 
@@ -31,7 +32,7 @@ class GitHubAppConnectionData(BaseModel):
         """Create a JWT token for GitHub App authentication."""
         if not settings.github_app_id:
             raise ValueError("GitHub App ID is not set")
-        
+
         if not settings.github_app_private_key_path:
             raise ValueError("GitHub App private key path is not set")
 
@@ -40,26 +41,26 @@ class GitHubAppConnectionData(BaseModel):
         if not private_key_path.exists():
             raise ValueError(f"Private key file not found: {private_key_path}")
 
-        with open(private_key_path, 'r') as key_file:
+        with private_key_path.open() as key_file:
             private_key = key_file.read()
 
         # Create JWT payload
         now = int(time.time())
         payload = {
-            'iat': now - 60,  # Issued at time (60 seconds ago to account for clock skew)
-            'exp': now + (10 * 60),  # Expires in 10 minutes
-            'iss': settings.github_app_id  # GitHub App ID
+            "iat": now - 60,  # Issued at time (60 seconds ago to account for clock skew)
+            "exp": now + (10 * 60),  # Expires in 10 minutes
+            "iss": settings.github_app_id,  # GitHub App ID
         }
 
         # Generate JWT token
-        token = jwt.encode(payload, private_key, algorithm='RS256')
+        token = jwt.encode(payload, private_key, algorithm="RS256")
         return token
 
     @classmethod
     def get_installation_access_token(cls, installation_id: str | None = None) -> Self:
         """Get an installation access token for the GitHub App."""
         jwt_token = cls.create_jwt_token()
-        
+
         # Use provided installation_id or fall back to settings
         inst_id = installation_id or settings.github_app_installation_id
         if not inst_id:
@@ -68,7 +69,7 @@ class GitHubAppConnectionData(BaseModel):
         headers = {
             "Authorization": f"Bearer {jwt_token}",
             "Accept": "application/vnd.github.v3+json",
-            "User-Agent": "GitHub-App-SSO"
+            "User-Agent": "GitHub-App-SSO",
         }
 
         response = requests.post(
@@ -77,12 +78,12 @@ class GitHubAppConnectionData(BaseModel):
             timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
-        
+
         token_data = response.json()
         return cls(
             installation_access_token=token_data["token"],
             expires_at=token_data.get("expires_at"),
-            installation_id=inst_id
+            installation_id=inst_id,
         )
 
     @classmethod
@@ -95,7 +96,7 @@ class GitHubAppConnectionData(BaseModel):
         try:
             response = self._get_session().get(
                 "https://api.github.com/installation/repositories",
-                timeout=AUTH_REQUEST_TIMEOUT_SECONDS
+                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
             )
 
             if response.status_code == status.HTTP_401_UNAUTHORIZED:
@@ -107,7 +108,7 @@ class GitHubAppConnectionData(BaseModel):
             return ConnectionHealth(healthy=True, error=None)
 
         except requests.RequestException as e:
-            error_msg = f"Error checking GitHub App connection: {str(e)}"
+            error_msg = f"Error checking GitHub App connection: {e!s}"
             logger.error(error_msg)
             return ConnectionHealth(healthy=False, error=error_msg)
 
@@ -119,17 +120,17 @@ class GitHubAppConnectionData(BaseModel):
                 {
                     "Authorization": f"token {self.installation_access_token}",
                     "Accept": "application/vnd.github.v3+json",
-                    "User-Agent": "GitHub-App-SSO"
+                    "User-Agent": "GitHub-App-SSO",
                 }
             )
         return self._session
 
-    def list_repositories(self) -> List[GitRepository]:
+    def list_repositories(self) -> list[GitRepository]:
         """List repositories accessible to the GitHub App installation."""
         try:
             repositories = []
             page = 1
-            
+
             while True:
                 response = self._get_session().get(
                     "https://api.github.com/installation/repositories",
@@ -137,22 +138,22 @@ class GitHubAppConnectionData(BaseModel):
                     timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
                 )
                 response.raise_for_status()
-                
+
                 data = response.json()
                 repos = data.get("repositories", [])
-                
+
                 if not repos:
                     break
-                    
+
                 repositories.extend([GitRepository.model_validate(repo) for repo in repos])
                 page += 1
 
             return repositories
-            
+
         except requests.RequestException as e:
-            error_msg = f"Error listing repositories: {str(e)}"
+            error_msg = f"Error listing repositories: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(error_msg) from None
 
     def get_repository(self, owner: str, repo: str) -> GitRepository:
         """Get details for a specific repository."""
@@ -164,13 +165,11 @@ class GitHubAppConnectionData(BaseModel):
             response.raise_for_status()
             return GitRepository.model_validate(response.json())
         except requests.RequestException as e:
-            error_msg = f"Error getting repository details: {str(e)}"
+            error_msg = f"Error getting repository details: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(error_msg) from None
 
-    def get_pull_requests(
-        self, owner: str, repo: str, state: str = "all"
-    ) -> List[PullRequest]:
+    def get_pull_requests(self, owner: str, repo: str, state: str = "all") -> list[PullRequest]:
         """Get pull requests for a specific repository."""
         try:
             prs = []
@@ -200,9 +199,9 @@ class GitHubAppConnectionData(BaseModel):
             return prs
 
         except requests.RequestException as e:
-            error_msg = f"Error getting pull requests: {str(e)}"
+            error_msg = f"Error getting pull requests: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(error_msg) from None
 
     def get_pull_request(self, owner: str, repo: str, pr_number: int) -> PullRequest:
         """Get details for a specific pull request."""
@@ -214,18 +213,18 @@ class GitHubAppConnectionData(BaseModel):
             response.raise_for_status()
             return PullRequest.model_validate(response.json())
         except requests.RequestException as e:
-            error_msg = f"Error getting pull request details: {str(e)}"
+            error_msg = f"Error getting pull request details: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(error_msg) from None
 
-    def get_app_installations(self) -> List[dict]:
+    def get_app_installations(self) -> list[dict]:
         """Get all installations for the GitHub App (requires App-level authentication)."""
         try:
             jwt_token = self.create_jwt_token()
             headers = {
                 "Authorization": f"Bearer {jwt_token}",
                 "Accept": "application/vnd.github.v3+json",
-                "User-Agent": "GitHub-App-SSO"
+                "User-Agent": "GitHub-App-SSO",
             }
 
             response = requests.get(
@@ -237,6 +236,6 @@ class GitHubAppConnectionData(BaseModel):
             return response.json()
 
         except requests.RequestException as e:
-            error_msg = f"Error getting app installations: {str(e)}"
+            error_msg = f"Error getting app installations: {e!s}"
             logger.error(error_msg)
-            raise ValueError(error_msg) 
+            raise ValueError(error_msg) from None

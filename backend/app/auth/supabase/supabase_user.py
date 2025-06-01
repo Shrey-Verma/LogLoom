@@ -1,39 +1,39 @@
 from datetime import datetime
-from typing import Any, Dict, Literal, Optional, Union
+from typing import Any
 
 from pydantic import BaseModel
 
 
 class SupabaseUserIdentity(BaseModel):
+    """A user identity from Supabase."""
+
     id: str
     identity_id: str
     user_id: str
-    identity_data: Dict[str, Any]
+    identity_data: dict[str, Any]
     provider: str
     created_at: datetime
-    last_sign_in_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    last_sign_in_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class SupabaseUserFactor(BaseModel):
-    """
-    A MFA factor.
-    """
+    """A MFA factor."""
 
     id: str
     """
     ID of the factor.
     """
-    friendly_name: Optional[str] = None
+    friendly_name: str | None = None
     """
     Friendly name of the factor, useful to disambiguate between multiple factors.
     """
-    factor_type: Union[Literal["totp", "phone"], str]
+    factor_type: str
     """
     Type of factor. Only `totp` supported with this version but may change in
-    future versions.
+    the future.
     """
-    status: Literal["verified", "unverified"]
+    status: str
     """
     Factor's status.
     """

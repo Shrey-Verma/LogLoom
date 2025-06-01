@@ -23,8 +23,106 @@ dependencies = [
     "cryptography (>=45.0.3,<46.0.0)"
 ]
 
+[tool.poetry.group.dev.dependencies]
+ruff = ">=0.11.12,<0.12.0"
+pyright = "^1.1.401"
+
 [tool.poetry]
 package-mode = false
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.ruff.lint]
+select = [
+    # Lint imports
+    "I",        # Sort imports
+    "TID",      # Tidy imports
+    "E401",     # Put imports on separate lines
+    "E402",     # Module level import not at top of file
+    "PLW0406",  # Protection against a file importing itself by accident
+    "F401",     # Remove unused imports
+    "F403",     # Do not use `from module import *`
+    "ICN",      # Flake8: follow import naming conventions
+    "TCH",      # Flake8: Avoid importing just for type checking
+    # Docstrings
+    "D417",     # Missing argument descriptions in the docstring
+    # Lint code
+    "UP",       # pyupgrade
+    "C4",       # comprehensions
+    "DTZ",      # datetimes withouth timezone
+# "ISC",      # implicit string concatenation
+    "PL",       # PyLint
+    "W",        # Warnings
+    "PERF",     # Performance
+    "SIM",      # flake8-simplify
+    "F",        # PyFlakes
+    "E",        # PyCodeStyle Errors
+    "W",        # PyCodeStyle Warnings
+    "N",        # pep8-naming
+    "PIE",      # flakes8-pie
+    "PYI",      # flakes8-pyi
+    "RUF",      # ruff custom rules
+    "PTH",      # Use pathlib instead
+    "ERA",      # Do not keep commented out code
+    # PyCodeStyle
+    "D",        # Docstrings
+    "B",        # bugbear
+    "A",        # flake8-builtin
+    "S",        # flake8-bandit
+    "ANN",      # flake8-annotations
+    "ASYNC",    # flake8-async
+    "BLE",      # flake8-blind-except
+    "FBT",      # flake8-boolean-trap
+    "LOG",      # flake8-logging-format
+    "G",        # Flake8 logging format
+]
+ignore = [
+    "D213",     # ignore the following: Multi-line docstring summary should start at the second line
+    "D203",     # ignore the following: 1 blank line required before class docstring
+    "D1",       # ignore the following: Force the inclusion of docstrings in public methods
+    "PLR0913",  # ignore the following: Too many arguments
+    "BLE001",   # ignore the following: Blind except
+    "PLR0911",  # ignore the following: Too many return statements
+    "PLR0912",  # ignore the following: Too many branches
+    "PLR0915",  # ignore the following: Too many statements
+]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    # Whitelisted default arguments
+    "fastapi.Body",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Header",
+    "fastapi.Path",
+    "fastapi.Query",
+    "fastapi.UploadFile",
+]
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 120    # do not be too strict with docstrings (needs both
+max-line-length = 120   # settings to be set)
+
+[tool.ruff.lint.per-file-ignores]
+# Don't be so strict with tests
+"test_*.py" = [
+    "S101", # Allow asserts
+    "D",    # Don't complain about docstrings in tests
+    "E731", # Allow assigning lambda functions
+]
+"*_test.py" = [
+    "S101", # Allow asserts
+    "D",    # Don't complain about docstrings in tests
+    "E731", # Allow assigning lambda functions
+]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

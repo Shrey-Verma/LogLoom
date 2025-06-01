@@ -1,12 +1,13 @@
 from typing import Annotated
 from uuid import UUID
 
+from fastapi import Depends, HTTPException
+from starlette import status
+
 from app.auth.bearer_token import AuthResponseDep
 from app.auth.supabase.supabase_user import SupabaseUser
 from app.dependencies import UserRepositoryDep
 from app.users.user_model import User
-from fastapi import Depends, HTTPException
-from starlette import status
 
 
 async def get_user(auth: AuthResponseDep) -> SupabaseUser:
@@ -14,18 +15,17 @@ async def get_user(auth: AuthResponseDep) -> SupabaseUser:
 
     This is the user from auth.users supabase table
     """
-    current_user: SupabaseUser | None = auth.user
-    if not current_user:
+    if not auth.user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="No authenticated user found",
         )
-    return current_user
+
+    # Convert auth.user to SupabaseUser model
+    return SupabaseUser.model_validate(auth.user)
 
 
-async def get_user_from_auth(
-    auth: AuthResponseDep, user_repository: UserRepositoryDep
-) -> User:
+async def get_user_from_auth(auth: AuthResponseDep, user_repository: UserRepositoryDep) -> User:
     """Get authenticated user from auth response.
 
     Retrieves the currently authenticated user from the auth.users Supabase table
@@ -40,6 +40,7 @@ async def get_user_from_auth(
 
     Raises:
         HTTPException: If user is not authenticated or not found in database
+
     """
     user_not_found_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

@@ -1,3 +1,1 @@
-"""
-Git package initialization.
-""" 
+"""Git package initialization."""

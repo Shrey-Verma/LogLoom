@@ -5,23 +5,23 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
+from fastapi import FastAPI
+
 from app.auth.supabase.supabase_client import (
     sb_anon_role,
     sb_service_role,
 )
-from fastapi import FastAPI
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, Any], None]:
     try:
         # Runs on startup
-        logging.info("Lifespan Startup...")
+        logger.info("Lifespan Startup...")
 
         ########## Clients ############
-        # Sentry Client
-        # init_sentry_fastapi()
-
         # Supabase Clients
         await sb_anon_role.initialize()
         await sb_service_role.initialize()
@@ -37,7 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, Any], None]:
         }
     finally:
         # Runs on shutdown
-        logging.info("Lifespan Shutdown...")
+        logger.info("Lifespan Shutdown...")
 
         ########## Clients ############
 

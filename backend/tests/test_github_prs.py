@@ -20,9 +20,11 @@ async def main():
         # First, let's see what repositories we have access to
         print("\nFetching accessible repositories...")
         repositories = connection.list_repositories()
-        
+
         if not repositories:
-            print("❌ No repositories found. Make sure your GitHub App is installed and has access to repositories.")
+            print(
+                "❌ No repositories found. Make sure your GitHub App is installed and has access to repositories."
+            )
             return
 
         print(f"✅ Found {len(repositories)} accessible repositories:")
@@ -32,8 +34,8 @@ async def main():
         # Let's use the first repository for testing PRs
         if repositories:
             test_repo = repositories[0]
-            owner, repo_name = test_repo.full_name.split('/')
-            
+            owner, repo_name = test_repo.full_name.split("/")
+
             print(f"\n🔍 Testing PR functionality with: {test_repo.full_name}")
             print(f"Description: {test_repo.description or 'No description'}")
             print(f"URL: {test_repo.html_url}")
@@ -53,13 +55,13 @@ async def main():
 
             if not prs:
                 print("  No pull requests found in this repository.")
-                
+
                 # Try to create a test scenario
                 print("\n💡 This repository has no PRs. You can:")
                 print("  1. Create a PR in this repository to test the functionality")
                 print("  2. Install the GitHub App on a repository that has PRs")
                 print("  3. Check other accessible repositories")
-                
+
                 return
 
             # Print PR statistics
@@ -75,7 +77,7 @@ async def main():
 
             # Print details of recent PRs (limit to 5 for readability)
             recent_prs = sorted(prs, key=lambda x: x.created_at, reverse=True)[:5]
-            
+
             print(f"\n🔥 Most Recent Pull Requests (showing up to 5):")
             print("=" * 80)
             for pr in recent_prs:
@@ -101,7 +103,7 @@ async def main():
             total_additions = sum(pr.additions for pr in prs)
             total_deletions = sum(pr.deletions for pr in prs)
             total_files_changed = sum(pr.changed_files for pr in prs)
-            
+
             print(f"\n📈 Activity Metrics:")
             print(f"  Total comments across all PRs: {total_comments}")
             print(f"  Total lines added: +{total_additions}")

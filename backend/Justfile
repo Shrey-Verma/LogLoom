@@ -1,0 +1,8 @@
+
+# Lint & type check the code
+lint:
+    poetry run ruff format
+    poetry run python -m ruff check app/ api/
+    poetry run python -m pyright app/ api/
+
+

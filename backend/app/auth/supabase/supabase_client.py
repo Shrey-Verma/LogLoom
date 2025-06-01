@@ -1,12 +1,13 @@
-# apps/api/clients/supabase.py
+# Client for interacting with Supabase services
 from functools import lru_cache
 from typing import Annotated
 
-from settings import settings
 from storage3.constants import DEFAULT_TIMEOUT as DEFAULT_STORAGE_CLIENT_TIMEOUT
 from supabase._async.client import AsyncClient
 from supabase._async.client import create_client as create_async_client
 from supabase.lib.client_options import AsyncClientOptions
+
+from settings import settings
 
 AsyncSupabaseClient = Annotated[AsyncClient, "An asynchronous Supabase client"]
 

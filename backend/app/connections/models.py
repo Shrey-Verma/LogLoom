@@ -13,9 +13,7 @@ class OAuthParams(BaseModel):
     def model_dump(self, *args, **kwargs) -> dict[str, Any]:  # noqa: ANN002, ANN003
         """Override model_dump to merge additional_params with base params."""
         base_dict = super().model_dump(*args, **kwargs)
-        del base_dict[
-            "additional_params"
-        ]  # Remove additional_params from the base dict
+        del base_dict["additional_params"]  # Remove additional_params from the base dict
         return {
             **base_dict,
             **self.additional_params,

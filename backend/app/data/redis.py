@@ -1,9 +1,10 @@
 import logging
 from typing import Generic, TypeVar, get_args
 
-from app.data.run_safe import run_safe
 from pydantic import BaseModel
 from redis.asyncio.client import Redis as AsyncRedis
+
+from app.data.run_safe import run_safe
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -13,9 +14,7 @@ logger = logging.getLogger(__name__)
 class RedisCache(Generic[T]):
     """Cache implementation that serializes/deserializes values as JSON."""
 
-    def __init__(
-        self, redis_client: AsyncRedis, ttl_in_seconds: int | None = None
-    ) -> None:
+    def __init__(self, redis_client: AsyncRedis, ttl_in_seconds: int | None = None) -> None:
         """Initialize cache with Redis client.
 
         Args:
@@ -103,14 +102,14 @@ class RedisCache(Generic[T]):
             lambda _: False,
         )
 
-    async def zadd(self, key: str, timestamp: float, id: str) -> bool:
+    async def zadd(self, key: str, timestamp: float, item_id: str) -> bool:
         """Add an ID to a time-sorted set with the timestamp as score.
 
         Args:
         ----
             key: The key of the sorted set
             timestamp: Unix timestamp to use as score
-            id: The ID to store in the sorted set
+            item_id: The ID to store in the sorted set
 
         Returns:
         -------
@@ -119,23 +118,21 @@ class RedisCache(Generic[T]):
         """
         logger.debug(
             "[Redis Cache] Adding ID %s to sorted set %s with timestamp %f",
-            id,
+            item_id,
             key,
             timestamp,
         )
 
         async def _zadd_wrapper() -> bool:
             """Get the response of the zadd command and convert it to a boolean that indicates success."""
-            return bool(await self.redis.zadd(key, {id: timestamp}))
+            return bool(await self.redis.zadd(key, {item_id: timestamp}))
 
         return await run_safe(
             _zadd_wrapper,
             lambda _: False,
         )
 
-    async def set_all(
-        self, key: str, values: list[T], ttl_in_seconds: int | None = None
-    ) -> bool:
+    async def set_all(self, key: str, values: list[T], ttl_in_seconds: int | None = None) -> bool:
         """Set list of values in cache, serialized as JSON.
 
         Args:
@@ -160,9 +157,7 @@ class RedisCache(Generic[T]):
 
         return await run_safe(_set_all_wrapper, lambda _: False)
 
-    async def _set_all_impl(
-        self, key: str, values: list[T], ttl_in_seconds: int | None
-    ) -> bool:
+    async def _set_all_impl(self, key: str, values: list[T], ttl_in_seconds: int | None) -> bool:
         json_values = [value.model_dump_json(by_alias=True) for value in values]
         pipe = self.redis.pipeline()
         pipe.delete(key)
