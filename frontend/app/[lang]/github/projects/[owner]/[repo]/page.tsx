@@ -2,8 +2,6 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -58,19 +56,10 @@ interface Statistics {
   total_deletions: number
 }
 
-interface AISummary {
-  status: string
-  ai_summary: string
-  model: string
-  timestamp: string
-  error?: string
-}
-
 interface ProjectDetails {
   repository: Repository
   statistics: Statistics
   recent_prs: PullRequest[]
-  ai_summary?: AISummary
 }
 
 export default function ProjectDetailPage() {
@@ -78,7 +67,6 @@ export default function ProjectDetailPage() {
   const router = useRouter()
   const [projectData, setProjectData] = useState<ProjectDetails | null>(null)
   const [loading, setLoading] = useState(true)
-  const [aiSummaryLoading, setAiSummaryLoading] = useState(false)
   const session = useSession()
 
   const owner = params.owner as string
@@ -123,86 +111,25 @@ export default function ProjectDetailPage() {
         })
       }
 
-      
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          // Unauthorized or forbidden - redirect to GitHub setup
-          console.log('No GitHub access detected, redirecting to setup...')
-          router.push('/en/github')
-          return
-        }
-        throw new Error('Failed to fetch project details')
+      if (response.ok) {
+        const data = await response.json()
+        setProjectData(data)
+      } else {
+        console.error('Failed to fetch project details')
       }
-
-      const data: ProjectDetails = await response.json()
-      setProjectData(data)
-    } catch {
-      // Check if it's a network error or authentication issue
-      console.log('Network error, redirecting to GitHub setup...')
-      router.push('/en/github')
-      return
+    } catch (err) {
+      console.error('Error fetching project details:', err)
     } finally {
       setLoading(false)
     }
-  }, [owner, repo, session?.access_token, router])
+  }, [owner, repo, session?.access_token])
 
   useEffect(() => {
-    if (owner && repo) {
-      fetchProjectDetails()
-    }
-  }, [owner, repo, fetchProjectDetails])
+    fetchProjectDetails()
+  }, [fetchProjectDetails])
 
-  const fetchAISummary = async () => {
-    if (!projectData) return;
-    
-    try {
-      setAiSummaryLoading(true)
-      
-      // Prepare data for AI summary
-      const summaryData = {
-        repository: projectData.repository,
-        statistics: projectData.statistics,
-        recent_prs_count: projectData.recent_prs.length,
-        recent_prs_sample: projectData.recent_prs.slice(0, 3).map(pr => ({
-          title: pr.title,
-          state: pr.state,
-          author: pr.author,
-          created_at: pr.created_at,
-          merged_at: pr.merged_at,
-          comments: pr.comments,
-          additions: pr.additions,
-          deletions: pr.deletions
-        }))
-      }
-      
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/ai-summary`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`,
-        },
-        body: JSON.stringify(summaryData)
-      })
-      
-      if (!response.ok) {
-        throw new Error('Failed to generate AI summary')
-      }
-      
-      const aiSummary: AISummary = await response.json()
-      setProjectData(prev => prev ? { ...prev, ai_summary: aiSummary } : null)
-    } catch (err) {
-      console.error('Error generating AI summary:', err)
-      const errorSummary: AISummary = {
-        status: 'error',
-        ai_summary: '',
-        model: '',
-        timestamp: new Date().toISOString(),
-        error: err instanceof Error ? err.message : 'Failed to generate AI summary'
-      }
-      setProjectData(prev => prev ? { ...prev, ai_summary: errorSummary } : null)
-    } finally {
-      setAiSummaryLoading(false)
-    }
+  const handleAnalyzeProject = () => {
+    router.push(`/en/ai-summary/${owner}/${repo}`)
   }
 
   const formatDate = (dateString: string) => {
@@ -214,14 +141,14 @@ export default function ProjectDetailPage() {
   }
 
   const getStateColor = (state: string, merged_at: string | null) => {
-    if (merged_at) return "bg-purple-100 text-purple-800"
-    if (state === "open") return "bg-green-100 text-green-800"
-    return "bg-gray-100 text-gray-800"
+    if (merged_at) return "bg-purple-100 text-purple-800 border-purple-200"
+    if (state === 'open') return "bg-green-100 text-green-800 border-green-200"
+    return "bg-gray-100 text-gray-800 border-gray-200"
   }
 
   const getStateIcon = (state: string, merged_at: string | null) => {
-    if (merged_at) return "🟣"
-    if (state === "open") return "🟢"
+    if (merged_at) return "🔗"
+    if (state === 'open') return "🟢"
     return "🔴"
   }
 
@@ -417,92 +344,36 @@ export default function ProjectDetailPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Brain className="h-5 w-5 text-purple-600" />
-                <CardTitle>AI Project Insights</CardTitle>
+                <CardTitle>AI Project Analysis</CardTitle>
               </div>
-              {!projectData.ai_summary && (
-                <Button 
-                  onClick={fetchAISummary}
-                  disabled={aiSummaryLoading}
-                  variant="outline"
-                  size="sm"
-                >
-                  {aiSummaryLoading ? 'Generating...' : 'Generate AI Summary'}
-                </Button>
-              )}
+              <Button 
+                onClick={handleAnalyzeProject}
+                className="bg-purple-600 hover:bg-purple-700"
+                size="sm"
+              >
+                <Brain className="h-4 w-4 mr-2" />
+                Analyze Project
+              </Button>
             </div>
             <CardDescription>
-              AI-powered analysis of your repository activity and patterns
+              Get AI-powered insights about your repository activity, patterns, and development trends
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {projectData.ai_summary ? (
-              <div>
-                {projectData.ai_summary.status === 'success' ? (
-                  <div className="space-y-4">
-                    <div className="prose prose-lg max-w-none prose-headings:text-gray-900 prose-headings:font-semibold prose-h1:text-2xl prose-h1:mb-6 prose-h1:mt-8 prose-h2:text-xl prose-h2:mb-4 prose-h2:mt-6 prose-h3:text-lg prose-h3:mb-3 prose-h3:mt-4 prose-p:text-gray-700 prose-p:leading-relaxed prose-p:mb-4 prose-strong:text-gray-900 prose-strong:font-semibold prose-ul:my-4 prose-li:my-2 prose-li:text-gray-700">
-                      <ReactMarkdown 
-                        remarkPlugins={[remarkGfm]}
-                        components={{
-                          h1: ({children}) => <h1 className="text-2xl font-semibold text-gray-900 mb-6 mt-8 first:mt-0">{children}</h1>,
-                          h2: ({children}) => <h2 className="text-xl font-semibold text-gray-900 mb-4 mt-6 first:mt-0">{children}</h2>,
-                          h3: ({children}) => <h3 className="text-lg font-semibold text-gray-900 mb-3 mt-4 first:mt-0">{children}</h3>,
-                          p: ({children}) => <p className="text-gray-700 leading-relaxed mb-4 last:mb-0">{children}</p>,
-                          ul: ({children}) => <ul className="list-disc list-inside space-y-2 my-4 text-gray-700">{children}</ul>,
-                          ol: ({children}) => <ol className="list-decimal list-inside space-y-2 my-4 text-gray-700">{children}</ol>,
-                          li: ({children}) => <li className="text-gray-700 leading-relaxed">{children}</li>,
-                          strong: ({children}) => <strong className="font-semibold text-gray-900">{children}</strong>,
-                          em: ({children}) => <em className="italic text-gray-800">{children}</em>,
-                          code: ({children}) => <code className="bg-gray-100 text-gray-800 px-2 py-1 rounded text-sm font-mono">{children}</code>,
-                          pre: ({children}) => <pre className="bg-gray-100 p-4 rounded-lg overflow-x-auto my-4">{children}</pre>,
-                        }}
-                      >
-                        {projectData.ai_summary.ai_summary}
-                      </ReactMarkdown>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-gray-500 border-t pt-3">
-                      <span>Generated by {projectData.ai_summary.model}</span>
-                      <span>
-                        {new Date(projectData.ai_summary.timestamp).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-red-600 bg-red-50 p-4 rounded-lg">
-                    <p className="font-medium">Failed to generate AI summary</p>
-                    <p className="text-sm mt-1">{projectData.ai_summary.error}</p>
-                    <Button 
-                      onClick={fetchAISummary}
-                      disabled={aiSummaryLoading}
-                      variant="outline"
-                      size="sm"
-                      className="mt-2"
-                    >
-                      Try Again
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <Brain className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                <p className="text-gray-500 mb-4">
-                  Get AI-powered insights about your repository&apos;s activity, patterns, and development trends.
-                </p>
-                <Button 
-                  onClick={fetchAISummary}
-                  disabled={aiSummaryLoading}
-                  className="bg-purple-600 hover:bg-purple-700"
-                >
-                  {aiSummaryLoading ? 'Generating AI Summary...' : 'Generate AI Summary'}
-                </Button>
-              </div>
-            )}
+            <div className="text-center py-8">
+              <Brain className="h-12 w-12 text-purple-300 mx-auto mb-4" />
+              <p className="text-gray-500 mb-4">
+                Dive deep into your project with AI-powered analysis. Get insights about code patterns, 
+                team collaboration, PR trends, and development velocity across different time periods.
+              </p>
+              <Button 
+                onClick={handleAnalyzeProject}
+                className="bg-purple-600 hover:bg-purple-700"
+              >
+                <Brain className="h-4 w-4 mr-2" />
+                Start AI Analysis
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}
