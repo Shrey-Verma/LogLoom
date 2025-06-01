@@ -1,19 +1,19 @@
 from openai import OpenAI
-from typing import Dict, Any
+from typing import Any
 from datetime import datetime, timezone
 from settings import settings
 
 
-def generate_ai_summary(data: Dict[str, Any] = None) -> Dict[str, Any]:
+def generate_ai_summary(data: dict[str, Any] | None = None) -> dict[str, Any]:
     """Generate an AI summary response.
-    
+
     Args:
         data: Optional input data to include in the summary
-        
+
     Returns:
         Dictionary containing AI summary and metadata
     """
-    
+
     # Configure OpenAI API key
     OpenAI.api_key = settings.openai_api_key
 
@@ -38,31 +38,29 @@ def generate_ai_summary(data: Dict[str, Any] = None) -> Dict[str, Any]:
         # Make API call to ChatGPT
         response = client.responses.create(
             model="gpt-4.1",
-            input=[
-                {"role": "user", "content": prompt}
-            ],
+            input=[{"role": "user", "content": prompt}],
             # max_tokens=500,
             # temperature=0.7
         )
-        
+
         # Extract the response text
         ai_response = response.output_text
-        
+
         # Return structured response
         return {
             "status": "success",
             "data": data,
             "ai_summary": ai_response,
             "model": "gpt-4.1",
-            "timestamp": datetime.now(timezone.utc).isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         }
-        
+
     except Exception as e:
         return {
             "status": "error",
             "error": str(e),
             "data": data,
-            "timestamp": datetime.now(timezone.utc).isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
 

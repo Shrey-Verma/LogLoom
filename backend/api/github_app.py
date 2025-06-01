@@ -1,10 +1,8 @@
-import hashlib
-import hmac
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
 
 from app.auth.authenticate import authenticate
@@ -135,14 +133,6 @@ async def get_repository_details(
         # Get recent PRs (last 10)
         recent_prs = sorted(pull_requests, key=lambda x: x.created_at, reverse=True)[:10]
 
-        # REMOVE THIS BROKEN CODE:
-        # for pr in pull_requests:
-        #     pr.comments = connection.get_pull_request_comments(owner, repo, pr.number)
-        #     pr.commits = connection.get_pull_request_commits(owner, repo, pr.number)
-        #     pr.reviews = connection.get_pull_request_reviews(owner, repo, pr.number)
-        #     pr.files = connection.get_pull_request_files(owner, repo, pr.number)
-        #     pr.last_commit = connection.get_pull_request_last_commit(owner, repo, pr.number)
-
         return {
             "repository": repository.model_dump(),
             "statistics": {
@@ -156,12 +146,6 @@ async def get_repository_details(
                 "total_deletions": total_deletions,
             },
             "recent_prs": [pr.model_dump() for pr in recent_prs],
-            # REMOVE THESE UNDEFINED VARIABLES:
-            # "comments": comments,
-            # "commits": commits, 
-            # "reviews": reviews,
-            # "files": files,
-            # "last_commit": last_commit,
         }
     except Exception as e:
         logger.error("Error getting repository details for %s/%s: %s", owner, repo, e)
@@ -225,56 +209,6 @@ async def get_installation_repository_details(
             installation_id,
             e,
         )
-        raise HTTPException(status_code=500, detail=str(e)) from e
-
-
-def verify_webhook_signature(payload: bytes, signature: str, secret: str) -> bool:
-    """Verify GitHub webhook signature."""
-    if not secret:
-        return False
-
-    expected_signature = hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
-
-    return hmac.compare_digest(f"sha256={expected_signature}", signature)
-
-
-@router.post("/webhook")
-async def github_app_webhook(request: Request) -> dict[str, Any]:
-    """Handle GitHub App webhook events."""
-    try:
-        payload = await request.body()
-        signature = request.headers.get("X-Hub-Signature-256", "")
-        event_type = request.headers.get("X-GitHub-Event", "")
-
-        # Verify webhook signature if secret is configured
-        if settings.github_webhook_secret:
-            if not verify_webhook_signature(payload, signature, settings.github_webhook_secret):
-                raise HTTPException(status_code=401, detail="Invalid webhook signature")
-        else:
-            logger.warning("Webhook signature verification skipped - no secret configured")
-
-        # Parse the JSON payload
-        import json
-
-        event_data = json.loads(payload.decode("utf-8"))
-
-        logger.info("Received GitHub webhook event: %s", event_type)
-
-        # Handle different event types
-        if event_type == "installation":
-            return await handle_installation_event(event_data)
-        elif event_type == "installation_repositories":
-            return await handle_installation_repositories_event(event_data)
-        elif event_type == "push":
-            return await handle_push_event(event_data)
-        elif event_type == "pull_request":
-            return await handle_pull_request_event(event_data)
-        else:
-            logger.info("Unhandled webhook event type: %s", event_type)
-            return {"status": "ignored", "event_type": event_type}
-
-    except Exception as e:
-        logger.error("Error handling webhook: %s", e)
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 

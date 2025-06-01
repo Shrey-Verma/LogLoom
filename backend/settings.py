@@ -5,7 +5,6 @@ load_dotenv()
 
 
 class Settings(BaseSettings):
-    llm_api_key: str
     base_url: str
 
     supabase_url: str
