@@ -14,7 +14,6 @@ class Settings(BaseSettings):
     # GitHub App settings (for SSO)
     github_app_id: str | None = None
     github_app_private_key_path: str | None = None
-    github_app_installation_id: str | None = None
     github_app_name: str | None = None
 
     openai_api_key: str

@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Github, GitPullRequest, Lock, Unlock, ExternalLink, ArrowRight } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "@/providers/session-provider"
+import { getGithubConnectionByUser } from "@/domains/connection/connection-service"
 
 interface Repository {
   id: string
@@ -50,10 +51,10 @@ export default function ProjectSelectionPage() {
       })
       
       // If that fails, try with a specific installation ID if we have one
-      if (!response.ok) {
-        const installationId = localStorage.getItem('github_app_installation_id')
-        if (installationId) {
-          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories`, {
+      if (!response.ok && session?.user?.id) {        
+        const githubConnection = await getGithubConnectionByUser(session?.user?.id)
+        if (githubConnection) {
+          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${githubConnection.provider_data["installation_id"]}/repositories`, {
             headers: {
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${session?.access_token}`,
@@ -93,9 +94,7 @@ export default function ProjectSelectionPage() {
     const installationId = searchParams.get('installation_id')
     console.log('installationId', installationId)
     
-    if (installationId) {
-      // Store the installation ID for future use
-      localStorage.setItem('github_app_installation_id', installationId)
+    if (installationId) {      
       
       // Clean the URL by removing the installation_id parameter
       const newUrl = window.location.pathname

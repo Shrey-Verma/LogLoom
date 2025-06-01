@@ -1,4 +1,4 @@
-import { User } from '@/domains/user/models'
+import { User } from '@/domains/user/types'
 import { post } from '@/domains/base/service/api-calls'
 import { Session } from '@supabase/supabase-js'
 /**

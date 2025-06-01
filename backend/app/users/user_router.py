@@ -4,15 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth.authenticate import authenticate
 from app.auth.user_profile import UserFromAuthDep
+from app.users.dependencies import get_user_repository
 from app.users.user_model import User
 from app.users.user_repository import UserRepository
 
 router = APIRouter(prefix="/users", tags=["users"])
-
-
-def get_user_repository() -> UserRepository:
-    """Dependency to get UserRepository instance."""
-    return UserRepository()
 
 
 @router.get("/{user_id}", dependencies=[Depends(authenticate)])

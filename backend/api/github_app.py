@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
 
 from app.auth.authenticate import authenticate
-from app.connections.github.app_connection import GithubAppConnection
+from app.auth.user_profile import UserAuthProfileDep
+from app.connections.connection_repository import ConnectionRepository
+from app.connections.dependencies import get_connection_repository
+from app.connections.models import UserConnection
+from app.connections.providers.github.app_connection import GithubAppConnection
+from app.users.user_model import User
 from settings import settings
 
 logger = logging.getLogger(__name__)
@@ -30,19 +35,34 @@ async def get_github_app_install_url() -> dict[str, str]:
     return {"installUrl": install_url}
 
 
+async def _get_default_installation_id(
+    connection_repo: ConnectionRepository, current_user: User
+) -> UserConnection:
+    """Get the default GitHub App installation ID."""
+    connections = await connection_repo.get_connections_by_user(current_user.id)
+    if not connections:
+        raise HTTPException(status_code=401, detail="No GitHub App installation configured")
+
+    return connections[0]
+
+
 @router.get("/repositories")
-async def get_github_app_repositories() -> dict[str, Any]:
+async def get_github_app_repositories(
+    current_user: UserAuthProfileDep,
+    connection_repo: ConnectionRepository = Depends(get_connection_repository),
+) -> dict[str, Any]:
     """Get repositories for the default GitHub App installation."""
     try:
-        # Use the default installation ID from settings
-        if not settings.github_app_installation_id:
-            raise HTTPException(status_code=401, detail="No GitHub App installation configured")
+        connection = await _get_default_installation_id(connection_repo, current_user)
 
-        connection = GithubAppConnection.from_installation_id(settings.github_app_installation_id)
-        repositories = connection.list_repositories()
+        github_connection = GithubAppConnection.from_installation_id(
+            connection.provider_data["installation_id"]
+        )
+        repositories = github_connection.list_repositories()
+
         return {
             "repositories": [repo.model_dump() for repo in repositories],
-            "installation_id": settings.github_app_installation_id,
+            "installation_id": connection.provider_data["installation_id"],
             "total_count": len(repositories),
         }
     except Exception as e:
@@ -51,11 +71,17 @@ async def get_github_app_repositories() -> dict[str, Any]:
 
 
 @router.get("/installations")
-async def list_github_app_installations() -> dict[str, Any]:
+async def list_github_app_installations(
+    current_user: UserAuthProfileDep,
+    connection_repo: ConnectionRepository = Depends(get_connection_repository),
+) -> dict[str, Any]:
     """List all GitHub App installations."""
     try:
+        connection = await _get_default_installation_id(connection_repo, current_user)
         # This requires App-level authentication (JWT)
-        connection = GithubAppConnection.get_installation_access_token()
+        connection = GithubAppConnection.get_installation_access_token(
+            connection.provider_data["installation_id"]
+        )
         installations = connection.get_app_installations()
         return {"installations": installations}
     except Exception as e:
@@ -96,12 +122,21 @@ async def check_installation_health(installation_id: str) -> dict[str, Any]:
 
 @router.get("/repositories/{owner}/{repo}/details")
 async def get_repository_details(
-    owner: str, repo: str, installation_id: str | None = None
+    current_user: UserAuthProfileDep,
+    owner: str,
+    repo: str,
+    installation_id: str | None = None,
+    connection_repo: ConnectionRepository = Depends(get_connection_repository),
 ) -> dict[str, Any]:
     """Get detailed information about a specific repository including pull request statistics."""
     try:
         # Use provided installation_id or fall back to default from settings
-        inst_id = installation_id or settings.github_app_installation_id
+        inst_id = (
+            installation_id
+            or (await _get_default_installation_id(connection_repo, current_user)).provider_data[
+                "installation_id"
+            ]
+        )
         if not inst_id:
             raise HTTPException(status_code=401, detail="No GitHub App installation configured")
 

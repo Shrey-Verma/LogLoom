@@ -7,7 +7,7 @@ from pathlib import Path
 backend_dir = Path(__file__).resolve().parent.parent
 sys.path.append(str(backend_dir))
 
-from app.connections.github.app_connection import GithubAppConnection
+from app.connections.providers.github.app_connection import GithubAppConnection
 
 
 async def main():

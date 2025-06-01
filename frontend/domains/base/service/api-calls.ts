@@ -115,6 +115,7 @@ const baseFetch = async <T>(
           contentType: res.headers.get('content-type'),
         }
       })
+      console.log('errorData', errorData)
       throw new APIError({
         message:
           errorData.message ||

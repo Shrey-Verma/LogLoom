@@ -8,8 +8,8 @@ import requests
 from pydantic import BaseModel, Field, PrivateAttr
 from starlette import status
 
-from app.connections.github.models import GitRepository, PullRequest
 from app.connections.models import ConnectionHealth
+from app.connections.providers.github.models import GitRepository, PullRequest
 from settings import settings
 
 logger = logging.getLogger(__name__)
@@ -57,12 +57,12 @@ class GithubAppConnection(BaseModel):
         return token
 
     @classmethod
-    def get_installation_access_token(cls, installation_id: str | None = None) -> Self:
+    def get_installation_access_token(cls, installation_id: str) -> Self:
         """Get an installation access token for the GitHub App."""
         jwt_token = cls.create_jwt_token()
 
         # Use provided installation_id or fall back to settings
-        inst_id = installation_id or settings.github_app_installation_id
+        inst_id = installation_id
         if not inst_id:
             raise ValueError("GitHub App installation ID is not set")
 
