@@ -55,7 +55,7 @@ async def create_user(
     """
     existing_user = await user_repo.get_user_by_email(user.email or "")
     if existing_user:
-        raise HTTPException(status_code=400, detail="User already exists")
+        return existing_user
 
     created_user = await user_repo.create_user(user)
     if not created_user:

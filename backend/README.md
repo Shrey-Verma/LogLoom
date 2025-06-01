@@ -43,6 +43,11 @@ This is the backend service for AGI House, built with FastAPI and Python 3.11.
 
    The API will be available at `http://localhost:5000`
    
+   1.1. If you want to use DEBUG mode to be able to debug your code and add breakpoints:
+   ```bash
+   sudo poetry run python -m debugpy --listen 0.0.0.0:8888 --wait-for-client -m uvicorn api.fast_api:app --host 0.0.0.0 --port 5000 --reload --timeout-graceful-shutdown 3
+   ```
+
 2. Access the API documentation
    - Swagger UI: `http://localhost:5000/docs`
    - ReDoc: `http://localhost:5000/redoc`

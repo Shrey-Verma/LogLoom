@@ -22,7 +22,7 @@ async def get_user(auth: AuthResponseDep) -> SupabaseUser:
         )
 
     # Convert auth.user to SupabaseUser model
-    return SupabaseUser.model_validate(auth.user)
+    return SupabaseUser.model_validate(auth.user.model_dump())
 
 
 async def get_user_from_auth(auth: AuthResponseDep, user_repository: UserRepositoryDep) -> User:

@@ -14,8 +14,8 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const {  error } = await supabase.auth.exchangeCodeForSession(code);        
     const { data: session } = await supabase.auth.getSession()
-    console.log('create session', session)
-    await createUser(session?.session)
+    
+    await createUser(session?.session)    
     
     if (error) {
       return NextResponse.redirect(

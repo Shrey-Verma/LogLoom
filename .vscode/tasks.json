@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run server (debug)",
+            "type": "shell",
+            "command": "just",
+            "args": [
+                "backend/start_debug"
+            ],
+            "isBackground": true,
+            "problemMatcher": [],
+        }
+    ]
+}
