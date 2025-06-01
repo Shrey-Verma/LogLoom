@@ -64,6 +64,6 @@ def generate_ai_summary(data: dict[str, Any] | None = None) -> dict[str, Any]:
         }
 
 
-def get_sample_summary() -> Dict[str, Any]:
+def get_sample_summary() -> dict[str, Any]:
     """Get a sample AI summary for testing purposes."""
     return generate_ai_summary()
