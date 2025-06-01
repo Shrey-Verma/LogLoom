@@ -41,6 +41,8 @@ export default function ProjectSelectionPage() {
   useEffect(() => {
     // Check for installation_id from URL parameters (after GitHub App setup)
     const installationId = searchParams.get('installation_id')
+    console.log('installationId', installationId)
+    
     if (installationId) {
       // Store the installation ID for future use
       localStorage.setItem('github_app_installation_id', installationId)

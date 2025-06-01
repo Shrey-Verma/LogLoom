@@ -17,11 +17,6 @@ class Settings(BaseSettings):
     github_app_private_key_path: str | None = None
     github_app_installation_id: str | None = None
     github_app_name: str | None = None
-    github_webhook_secret: str | None = None
-
-    # GitHub OAuth settings
-    git_client_id: str | None = None
-    git_client_secret: str | None = None
 
     class Config:
         env_file = ".env"
