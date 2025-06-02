@@ -18,20 +18,20 @@ def generate_ai_summary(data: dict[str, Any] | None = None) -> dict[str, Any]:
     OpenAI.api_key = settings.openai_api_key
 
     client = OpenAI()
-    
+
     # Create enhanced prompt based on available data
     if data and "detailed_prs" in data:
         # Enhanced prompt for detailed PR data with diffs
         prompt = f"""You are a senior technical writer and product analyst tasked with understanding software development progress by analyzing pull requests with their code changes.
 
 REPOSITORY INFORMATION:
-{data.get('repository', {})}
+{data.get("repository", {})}
 
 PERIOD STATISTICS:
-{data.get('period_statistics', {})}
+{data.get("period_statistics", {})}
 
 DETAILED PULL REQUESTS WITH CODE CHANGES:
-{data.get('detailed_prs', [])}
+{data.get("detailed_prs", [])}
 
 Generate a comprehensive, human-readable narrative that explains:
 
@@ -76,7 +76,7 @@ Use a conversational but professional tone. Focus on actionable insights and mea
             model="gpt-4",
             messages=[{"role": "user", "content": prompt}],
             max_tokens=1500,
-            temperature=0.7
+            temperature=0.7,
         )
 
         # Extract the response text
@@ -93,7 +93,7 @@ Use a conversational but professional tone. Focus on actionable insights and mea
                 "prompt_tokens": response.usage.prompt_tokens,
                 "completion_tokens": response.usage.completion_tokens,
                 "total_tokens": response.usage.total_tokens,
-            }
+            },
         }
 
     except Exception as e:

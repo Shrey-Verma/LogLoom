@@ -212,11 +212,7 @@ async def get_installation_repository_details(
 
 @router.get("/repositories/{owner}/{repo}/prs/detailed")
 async def get_detailed_prs_for_period(
-    owner: str, 
-    repo: str, 
-    start_date: str,
-    end_date: str,
-    installation_id: str | None = None
+    owner: str, repo: str, start_date: str, end_date: str, installation_id: str | None = None
 ) -> dict[str, Any]:
     """Get detailed PR information including diffs for a specific date range."""
     try:
@@ -232,7 +228,7 @@ async def get_detailed_prs_for_period(
             start_dt = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
             end_dt = datetime.fromisoformat(end_date.replace("Z", "+00:00"))
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=f"Invalid date format: {e}")
+            raise HTTPException(status_code=400, detail=f"Invalid date format: {e}") from e
 
         # Get all pull requests
         all_prs = connection.list_pull_requests(owner, repo, state="all")
@@ -241,19 +237,15 @@ async def get_detailed_prs_for_period(
         filtered_prs = []
         for pr in all_prs:
             pr_in_range = False
-            
-            # Check if PR was created in this period
-            if start_dt <= pr.created_at <= end_dt:
+
+            # Check if PR was created, updated, or merged in this period
+            if (
+                start_dt <= pr.created_at <= end_dt
+                or start_dt <= pr.updated_at <= end_dt
+                or (pr.merged_at and start_dt <= pr.merged_at <= end_dt)
+            ):
                 pr_in_range = True
-            
-            # Check if PR was updated in this period
-            elif start_dt <= pr.updated_at <= end_dt:
-                pr_in_range = True
-            
-            # Check if PR was merged in this period
-            elif pr.merged_at and start_dt <= pr.merged_at <= end_dt:
-                pr_in_range = True
-            
+
             if pr_in_range:
                 filtered_prs.append(pr)
 
@@ -274,7 +266,9 @@ async def get_detailed_prs_for_period(
                         "additions": file.get("additions", 0),
                         "deletions": file.get("deletions", 0),
                         "changes": file.get("changes", 0),
-                        "patch": file.get("patch", "")[:2000] if file.get("patch") else "",  # Limit patch size
+                        "patch": file.get("patch", "")[:2000]
+                        if file.get("patch")
+                        else "",  # Limit patch size
                     }
                     files_info.append(file_info)
 
@@ -336,7 +330,7 @@ async def get_detailed_prs_for_period(
                     "draft": pr.draft,
                     "files": [],
                     "comments": [],
-                    "error": f"Could not fetch detailed info: {str(e)}"
+                    "error": f"Could not fetch detailed info: {e!s}",
                 }
                 detailed_prs.append(basic_pr)
 
@@ -345,7 +339,9 @@ async def get_detailed_prs_for_period(
             "total_prs": len(detailed_prs),
             "open_prs": len([pr for pr in detailed_prs if pr["state"] == "open"]),
             "merged_prs": len([pr for pr in detailed_prs if pr.get("merged_at")]),
-            "closed_prs": len([pr for pr in detailed_prs if pr["state"] == "closed" and not pr.get("merged_at")]),
+            "closed_prs": len(
+                [pr for pr in detailed_prs if pr["state"] == "closed" and not pr.get("merged_at")]
+            ),
             "draft_prs": len([pr for pr in detailed_prs if pr.get("draft", False)]),
             "total_additions": sum(pr.get("additions", 0) for pr in detailed_prs),
             "total_deletions": sum(pr.get("deletions", 0) for pr in detailed_prs),
@@ -355,15 +351,11 @@ async def get_detailed_prs_for_period(
             "date_range": {
                 "start": start_date,
                 "end": end_date,
-            }
+            },
         }
 
         return {
-            "repository": {
-                "owner": owner,
-                "name": repo,
-                "full_name": f"{owner}/{repo}"
-            },
+            "repository": {"owner": owner, "name": repo, "full_name": f"{owner}/{repo}"},
             "period_statistics": period_stats,
             "pull_requests": detailed_prs,
             "total_prs_found": len(detailed_prs),
@@ -458,9 +450,10 @@ async def github_app_setup_callback(
         # Store the installation_id in your database here if needed
         # For now, we'll redirect to the frontend projects page
 
-        # Construct the frontend redirect URL
+        # Construct the frontend redirect URL - support both development and production
+        frontend_base_url = "http://localhost:3000"  # You might want to make this configurable
         frontend_redirect_url = (
-            f"http://localhost:3000/en/github/projects?installation_id={installation_id}"
+            f"{frontend_base_url}/en/github/projects?installation_id={installation_id}"
         )
 
         if state:
