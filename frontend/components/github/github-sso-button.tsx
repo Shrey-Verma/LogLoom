@@ -52,12 +52,12 @@ export default function GitHubSSOButton({ onError }: GitHubSSOButtonProps) {
       }
 
       const { installUrl } = await response.json()
+     
+      router.push(installUrl)
       
       // Store the current URL to redirect back after installation
       localStorage.setItem('github_sso_redirect', '/en/github/projects')
       
-      // Redirect to GitHub App installation using router.push for external URLs
-      router.push(installUrl)
       
     } catch (error) {
       console.error('GitHub SSO error:', error)

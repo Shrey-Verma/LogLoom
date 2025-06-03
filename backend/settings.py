@@ -1,5 +1,6 @@
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
+from pydantic import Field
 
 load_dotenv()
 
@@ -17,6 +18,12 @@ class Settings(BaseSettings):
     github_app_name: str | None = None
 
     openai_api_key: str
+
+    # Weaviate Configuration
+    weaviate_url: str = Field(default="", description="Weaviate cluster URL")
+    weaviate_api_key: str = Field(default="", description="Weaviate API key")
+    weaviate_timeout: int = Field(default=60, description="Weaviate connection timeout")
+    weaviate_batch_size: int = Field(default=100, description="Weaviate batch size for operations")
 
     class Config:
         env_file = ".env"

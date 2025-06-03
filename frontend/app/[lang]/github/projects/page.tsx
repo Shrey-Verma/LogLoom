@@ -42,29 +42,33 @@ export default function ProjectSelectionPage() {
     try {
       setLoading(true)
       
-      // Try to get repositories from the default installation first      
-      let response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`, {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`,
-        },
-      })
+      // Get installation_id from localStorage or URL params
+      const githubConnection = session ? await getGithubConnectionByUser(session) : null  
       
       // If that fails, try with a specific installation ID if we have one
-      if (!response.ok && session?.user?.id) {        
-        const githubConnection = await getGithubConnectionByUser(session)
-        if (githubConnection) {
-          response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${githubConnection.provider_data["installation_id"]}/repositories`, {
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${session?.access_token}`,
-            },
-          })
-        }
+      
+      let response;
+      if (githubConnection) {
+        // Always use installation-specific endpoint when we have an installation_id
+        response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${githubConnection.provider_data["installation_id"]}/repositories`, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+        })
+      } else {
+        // Only fallback to default endpoint if no installation_id available
+        response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories`, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+        })
+
       }
       
       if (!response.ok) {
-        // If both requests fail, redirect to GitHub setup
+        // If failed, redirect to GitHub setup
         console.log('No GitHub access detected, redirecting to setup...')
         router.push('/en/github')
         return
@@ -87,7 +91,7 @@ export default function ProjectSelectionPage() {
     } finally {
       setLoading(false)
     }
-  }, [session?.access_token, router])
+  }, [session?.access_token, router, searchParams])
 
   useEffect(() => {
     // Check for installation_id from URL parameters (after GitHub App setup)
