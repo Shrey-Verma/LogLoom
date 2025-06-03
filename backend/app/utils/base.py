@@ -258,12 +258,15 @@ def generate_ai_summary(
             "model": "gpt-4",
             "timestamp": datetime.now(UTC).isoformat(),
             "processing_method": "chunked" if use_chunking else "flattened",
-            "token_usage": {
+        }
+
+        # Add token usage if available
+        if response.usage:
+            response_data["token_usage"] = {
                 "prompt_tokens": response.usage.prompt_tokens,
                 "completion_tokens": response.usage.completion_tokens,
                 "total_tokens": response.usage.total_tokens,
-            },
-        }
+            }
 
         if use_chunking:
             response_data["chunked_data"] = chunked_result
@@ -316,11 +319,9 @@ def _create_chunked_prompt(chunks: list[SemanticChunk], original_data: dict[str,
         chunk_groups[chunk_type].append(chunk)
 
     # Build prompt with organized chunks
-    prompt = """You are a senior technical writer and product analyst tasked with understanding software development progress by analyzing semantically chunked GitHub data.
+    prompt = """You are a product analyst creating user-facing development updates. Focus only on changes that directly impact users, customers, or product functionality.
 
-The data has been processed into semantic chunks that preserve context and relationships. Each chunk represents a meaningful unit of information (repository info, PR details, code changes, etc.).
-
-SEMANTIC CHUNKS BY TYPE:
+DEVELOPMENT DATA:
 """
 
     # Add chunks by type
@@ -328,158 +329,64 @@ SEMANTIC CHUNKS BY TYPE:
         prompt += f"\n=== {chunk_type.upper().replace('_', ' ')} ===\n"
         for chunk in type_chunks[:5]:  # Limit chunks per type to avoid overwhelming
             prompt += f"\n{chunk.content}\n"
-            prompt += (
-                f"[Chunk ID: {chunk.metadata.chunk_id}, Priority: {chunk.metadata.priority}]\n"
-            )
 
         if len(type_chunks) > 5:
             prompt += f"\n... and {len(type_chunks) - 5} more {chunk_type} chunks\n"
 
-    # Add analysis context
-    if "detailed_prs" in original_data:
-        prompt += """
+    prompt += """
 
-Generate a comprehensive, human-readable narrative that explains:
+Create a concise, user-focused update that highlights:
 
-1. **Development Activity Overview**: Summarize the volume and types of changes in this period
-2. **Key Features & Changes**: What major features, fixes, or improvements were implemented
-3. **Code Quality & Patterns**: Analyze the types of files changed, code patterns, and development practices observed
-4. **Team Collaboration**: Insights from PR comments, review patterns, and collaboration indicators
-5. **Technical Impact**: Assess the scope and impact of changes on the codebase
-6. **Risk Assessment**: Identify any potentially risky changes or areas requiring attention
+• New features and functionality added
+• User experience improvements 
+• Bug fixes that affect user workflows
+• Performance enhancements users will notice
+• API changes that impact integrations
 
-Structure your output as a clear, engaging narrative suitable for:
-- Internal product updates
-- Stakeholder briefs  
-- Team retrospectives
-- Technical changelogs
+IMPORTANT: DO NOT CREATE LIST THE HIGHLIGHTS, JUST WRITE THE SUMMARY AS A PERSON WOULD DO.
 
-Use specific examples from the chunked data. Focus on insights that would be valuable for engineering managers, product managers, and technical stakeholders.
+EXCLUDE:
+- Internal refactoring or code organization
+- Security patches (unless they change user behavior)
+- Developer tooling updates
+- Build system changes
+- Documentation updates
+- Test improvements
 
-Keep the tone professional but conversational. Highlight trends, patterns, and notable achievements or concerns."""
 
-    elif "commits" in original_data:
-        prompt += """
-
-Generate a comprehensive, human-readable narrative that explains:
-
-1. **Development Activity Overview**: Summarize the commit activity and types of changes made directly to main branch
-2. **Key Changes & Updates**: What specific changes, fixes, or improvements were committed
-3. **Code Quality & Patterns**: Analyze commit messages, file types changed, and development patterns
-4. **Development Workflow**: Insights about the team's development practices and commit discipline
-5. **Technical Impact**: Assess the scope and impact of direct commits on the codebase
-6. **Risk & Quality Assessment**: Evaluate commit quality, potential risks of direct commits, and areas of focus
-
-Use specific examples from the chunked data. Focus on insights about development practices, code quality, and technical progress."""
-
-    else:
-        prompt += """
-
-Generate a comprehensive summary that explains:
-
-1. What development activity occurred during this period
-2. Key changes or improvements made
-3. Overall project health and progress indicators
-4. Any notable patterns or insights
-
-Use specific examples from the chunked data. Focus on actionable insights and meaningful progress indicators."""
+Write in a conversational tone as if updating stakeholders on meaningful product progress. Focus on the "what" and "why" rather than technical implementation details."""
 
     return prompt
 
 
 def _create_flattened_prompt(data: dict[str, Any] | None, flattened_data: dict[str, Any]) -> str:
     """Create prompt using the existing flattened approach."""
-    if data and "detailed_prs" in data:
-        # Enhanced prompt for detailed PR data with diffs
-        prompt = f"""You are a senior technical writer and product analyst tasked with understanding software development progress by analyzing pull requests with their code changes.
+    prompt = f"""You are a product analyst creating user-facing development updates. Focus only on changes that directly impact users, customers, or product functionality.
 
-FLATTENED DATA STRUCTURE (All nested JSON has been flattened with dot notation):
+DEVELOPMENT DATA:
 {flattened_data}
 
-The data has been flattened from nested JSON structures. Key patterns:
-- repository.* = Repository information  
-- period_statistics.* = Statistics for this time period
-- detailed_prs.N.* = Pull request N details (where N is index)
-- detailed_prs.*.files.N.* = File N in a pull request
-- week_data.* = Week-specific information
-- context.* = Analysis context information
+Create a concise, user-focused update that highlights:
 
-Generate a comprehensive, human-readable narrative that explains:
+• New features and functionality added
+• User experience improvements
+• Bug fixes that affect user workflows
+• Performance enhancements users will notice
+• API changes that impact integrations
 
-1. **Development Activity Overview**: Summarize the volume and types of changes in this period
-2. **Key Features & Changes**: What major features, fixes, or improvements were implemented
-3. **Code Quality & Patterns**: Analyze the types of files changed, code patterns, and development practices observed
-4. **Team Collaboration**: Insights from PR comments, review patterns, and collaboration indicators
-5. **Technical Impact**: Assess the scope and impact of changes on the codebase
-6. **Risk Assessment**: Identify any potentially risky changes or areas requiring attention
+IMPORTANT: DO NOT CREATE LIST THE HIGHLIGHTS, JUST WRITE THE SUMMARY AS A PERSON WOULD DO.
 
-Structure your output as a clear, engaging narrative suitable for:
-- Internal product updates
-- Stakeholder briefs  
-- Team retrospectives
-- Technical changelogs
+EXCLUDE:
+- Internal refactoring or code organization
+- Security patches (unless they change user behavior)
+- Developer tooling updates
+- Build system changes
+- Documentation updates
+- Test improvements
 
-Use specific examples from the flattened data. Focus on insights that would be valuable for engineering managers, product managers, and technical stakeholders.
+Write in a conversational tone as if updating stakeholders on meaningful product progress. Focus on the "what" and "why" rather than technical implementation details.
 
-Keep the tone professional but conversational. Highlight trends, patterns, and notable achievements or concerns."""
-
-    elif data and "commits" in data:
-        # Enhanced prompt for detailed commit data with diffs
-        prompt = f"""You are a senior technical writer and product analyst tasked with understanding software development progress by analyzing direct commits to the main branch.
-
-FLATTENED DATA STRUCTURE (All nested JSON has been flattened with dot notation):
-{flattened_data}
-
-The data has been flattened from nested JSON structures. Key patterns:
-- repository.* = Repository information
-- period_statistics.* = Statistics for this time period  
-- commits.N.* = Commit N details (where N is index)
-- commits.*.files.N.* = File N in a commit
-- week_data.* = Week-specific information
-- context.* = Analysis context information
-
-This analysis focuses on direct commits to the main branch (not pull requests), which often indicates:
-- Hotfixes and urgent changes
-- Direct development workflows
-- Maintenance and cleanup work
-- Small incremental improvements
-
-Generate a comprehensive, human-readable narrative that explains:
-
-1. **Development Activity Overview**: Summarize the commit activity and types of changes made directly to main branch
-2. **Key Changes & Updates**: What specific changes, fixes, or improvements were committed
-3. **Code Quality & Patterns**: Analyze commit messages, file types changed, and development patterns
-4. **Development Workflow**: Insights about the team's development practices and commit discipline
-5. **Technical Impact**: Assess the scope and impact of direct commits on the codebase
-6. **Risk & Quality Assessment**: Evaluate commit quality, potential risks of direct commits, and areas of focus
-
-Structure your output as a clear, engaging narrative suitable for:
-- Development workflow reviews
-- Code quality assessments
-- Team process improvements
-- Technical progress reports
-
-Use specific examples from the flattened data. Focus on insights about development practices, code quality, and technical progress that would be valuable for engineering leads and technical managers.
-
-Keep the tone professional but conversational. Highlight patterns in commit behavior, code quality indicators, and any concerns about development practices."""
-
-    else:
-        # Fallback prompt for basic data
-        prompt = f"""You are a senior technical writer and product analyst tasked with understanding software development progress.
-
-FLATTENED DATA STRUCTURE (All nested JSON has been flattened with dot notation):
-{flattened_data}
-
-Generate a comprehensive summary that explains:
-
-1. What development activity occurred during this period
-2. Key changes or improvements made
-3. Overall project health and progress indicators
-4. Any notable patterns or insights
-
-Structure your output as a clear narrative suitable for internal updates and stakeholder communications.
-
-Use a conversational but professional tone. Focus on actionable insights and meaningful progress indicators."""
+If no user-facing changes are found, simply state "No significant user-facing changes in this period" and briefly mention the type of maintenance work done."""
 
     return prompt
 
