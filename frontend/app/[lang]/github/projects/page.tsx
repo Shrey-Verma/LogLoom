@@ -52,7 +52,7 @@ export default function ProjectSelectionPage() {
       
       // If that fails, try with a specific installation ID if we have one
       if (!response.ok && session?.user?.id) {        
-        const githubConnection = await getGithubConnectionByUser(session?.user?.id)
+        const githubConnection = await getGithubConnectionByUser(session)
         if (githubConnection) {
           response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${githubConnection.provider_data["installation_id"]}/repositories`, {
             headers: {
