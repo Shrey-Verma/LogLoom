@@ -1,37 +1,38 @@
-from openai import OpenAI
+from datetime import UTC, datetime
 from typing import Any
-from datetime import datetime, timezone
-from settings import settings
+
+from openai import OpenAI
 
 # Import the new chunking functionality
 from app.data.json_chunker import (
-    chunk_github_json, 
-    export_chunks_for_embedding, 
-    filter_chunks, 
+    ChunkMetadata,
     ChunkType,
     SemanticChunk,
-    ChunkMetadata
+    chunk_github_json,
+    export_chunks_for_embedding,
+    filter_chunks,
 )
+from settings import settings
 
 
-def flatten_json(data: dict[str, Any], parent_key: str = '', sep: str = '.') -> dict[str, Any]:
-    """
-    Flatten a nested dictionary/JSON structure into a flat dictionary with dot-notation keys.
-    
+def flatten_json(data: dict[str, Any], parent_key: str = "", sep: str = ".") -> dict[str, Any]:
+    """Flatten a nested dictionary/JSON structure into a flat dictionary with dot-notation keys.
+
     Args:
         data: The nested dictionary to flatten
         parent_key: The parent key for recursive calls
         sep: Separator to use between keys (default: '.')
-    
+
     Returns:
         Flattened dictionary with dot-notation keys
+
     """
     items = []
-    
+
     if isinstance(data, dict):
         for key, value in data.items():
             new_key = f"{parent_key}{sep}{key}" if parent_key else key
-            
+
             if isinstance(value, dict):
                 # Recursively flatten nested dictionaries
                 items.extend(flatten_json(value, new_key, sep=sep).items())
@@ -48,42 +49,42 @@ def flatten_json(data: dict[str, Any], parent_key: str = '', sep: str = '.') -> 
             else:
                 # Convert all values to strings for LLM processing
                 items.append((new_key, str(value)))
-    
+
     return dict(items)
 
 
 def chunk_data_for_rag(data: dict[str, Any]) -> dict[str, Any]:
-    """
-    Chunk GitHub data for RAG pipeline while maintaining context.
-    
+    """Chunk GitHub data for RAG pipeline while maintaining context.
+
     This function creates semantic chunks from GitHub data that can be used
     for embedding and retrieval in a RAG system.
-    
+
     Args:
         data: Input data containing repository info, statistics, and detailed PR/commit data
-        
+
     Returns:
         Dictionary containing chunked data, metadata, and analysis
+
     """
     try:
         # Create semantic chunks from the data
         chunks = chunk_github_json(data)
-        
+
         # Export chunks for embedding systems
         embedding_ready_chunks = export_chunks_for_embedding(chunks)
-        
+
         # Analyze chunk distribution
         chunk_analysis = _analyze_chunks(chunks)
-        
+
         return {
             "status": "success",
             "chunks": embedding_ready_chunks,
             "chunk_analysis": chunk_analysis,
             "total_chunks": len(chunks),
             "original_data": data,  # Keep for reference
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
         }
-        
+
     except Exception as e:
         return {
             "status": "error",
@@ -92,7 +93,7 @@ def chunk_data_for_rag(data: dict[str, Any]) -> dict[str, Any]:
             "chunk_analysis": {},
             "total_chunks": 0,
             "original_data": data,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
         }
 
 
@@ -107,44 +108,44 @@ def _analyze_chunks(chunks: list[SemanticChunk]) -> dict[str, Any]:
         "total_content_length": 0,
         "average_chunk_size": 0,
     }
-    
+
     for chunk in chunks:
         # Count chunk types
         chunk_type = chunk.metadata.chunk_type.value
         analysis["chunk_types"][chunk_type] = analysis["chunk_types"].get(chunk_type, 0) + 1
-        
+
         # Count languages
         if chunk.metadata.language:
             lang = chunk.metadata.language
             analysis["languages"][lang] = analysis["languages"].get(lang, 0) + 1
-        
+
         # Count authors
         if chunk.metadata.author:
             author = chunk.metadata.author
             analysis["authors"][author] = analysis["authors"].get(author, 0) + 1
-        
+
         # Count priorities
         priority = chunk.metadata.priority
         analysis["priorities"][priority] = analysis["priorities"].get(priority, 0) + 1
-        
+
         # Count code chunks
         if chunk.metadata.has_code:
             analysis["has_code_count"] += 1
-        
+
         # Sum content length
         analysis["total_content_length"] += len(chunk.content)
-    
+
     # Calculate average
     if chunks:
         analysis["average_chunk_size"] = analysis["total_content_length"] // len(chunks)
-    
+
     return analysis
 
 
 def generate_ai_summary(
     data: dict[str, Any] | None = None,
     use_chunking: bool = True,
-    chunk_filters: dict[str, Any] | None = None
+    chunk_filters: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Generate an AI summary response with enhanced PR analysis.
 
@@ -155,8 +156,8 @@ def generate_ai_summary(
 
     Returns:
         Dictionary containing AI summary and metadata
-    """
 
+    """
     # Configure OpenAI API key
     OpenAI.api_key = settings.openai_api_key
 
@@ -171,11 +172,13 @@ def generate_ai_summary(
     if use_chunking and data:
         # Use new chunking system for RAG
         chunked_result = chunk_data_for_rag(data)
-        
+
         if chunked_result["status"] == "error":
             # Fallback to flattened approach
             use_chunking = False
-            print(f"🔄 CHUNKING FAILED: {chunked_result['error']}, falling back to flattened approach")
+            print(
+                f"🔄 CHUNKING FAILED: {chunked_result['error']}, falling back to flattened approach"
+            )
         else:
             # Convert chunks back to SemanticChunk objects
             chunks = []
@@ -205,32 +208,33 @@ def generate_ai_summary(
                     tags=metadata_dict.get("tags", []),
                     priority=metadata_dict.get("priority", 1),
                 )
-                
-                chunk = SemanticChunk(
-                    content=chunk_data["content"],
-                    metadata=metadata
-                )
+
+                chunk = SemanticChunk(content=chunk_data["content"], metadata=metadata)
                 chunks.append(chunk)
-            
+
             # Apply filters if provided
             if chunk_filters:
                 chunks = _apply_chunk_filters(chunks, chunk_filters)
-            
+
             # Create context-aware prompt with chunks
             prompt = _create_chunked_prompt(chunks, data)
-            
+
             print(f"🔄 CHUNKING: Created {len(chunks)} semantic chunks for RAG analysis")
             print(f"📊 CHUNK ANALYSIS: {chunked_result['chunk_analysis']}")
-    
+
     if not use_chunking:
         # Fallback to existing flattened approach
         if data:
             flattened_data = flatten_json(data)
-            print(f"🔄 JSON FLATTENING: Original structure has {len(str(data))} chars, flattened to {len(flattened_data)} keys")
-            print(f"📊 FLATTENED KEYS SAMPLE: {list(flattened_data.keys())[:10]}...")  # Show first 10 keys
+            print(
+                f"🔄 JSON FLATTENING: Original structure has {len(str(data))} chars, flattened to {len(flattened_data)} keys"
+            )
+            print(
+                f"📊 FLATTENED KEYS SAMPLE: {list(flattened_data.keys())[:10]}..."
+            )  # Show first 10 keys
         else:
             flattened_data = {}
-        
+
         # Create enhanced prompt based on available data (existing logic)
         prompt = _create_flattened_prompt(data, flattened_data)
 
@@ -252,7 +256,7 @@ def generate_ai_summary(
             "data": data,  # Keep original nested structure for API consumers
             "ai_summary": ai_response,
             "model": "gpt-4",
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "processing_method": "chunked" if use_chunking else "flattened",
             "token_usage": {
                 "prompt_tokens": response.usage.prompt_tokens,
@@ -260,7 +264,7 @@ def generate_ai_summary(
                 "total_tokens": response.usage.total_tokens,
             },
         }
-        
+
         if use_chunking:
             response_data["chunked_data"] = chunked_result
         else:
@@ -274,19 +278,22 @@ def generate_ai_summary(
             "error": str(e),
             "data": data,
             "processing_method": "chunked" if use_chunking else "flattened",
-            "chunked_data" if use_chunking else "flattened_data": 
-                chunked_result if use_chunking else flattened_data,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "chunked_data" if use_chunking else "flattened_data": chunked_result
+            if use_chunking
+            else flattened_data,
+            "timestamp": datetime.now(UTC).isoformat(),
         }
 
 
-def _apply_chunk_filters(chunks: list[SemanticChunk], filters: dict[str, Any]) -> list[SemanticChunk]:
+def _apply_chunk_filters(
+    chunks: list[SemanticChunk], filters: dict[str, Any]
+) -> list[SemanticChunk]:
     """Apply filters to chunks based on provided criteria."""
     # Convert string chunk types to enum if needed
     chunk_types = filters.get("chunk_types")
     if chunk_types and isinstance(chunk_types[0], str):
         chunk_types = [ChunkType(ct) for ct in chunk_types]
-    
+
     return filter_chunks(
         chunks,
         chunk_types=chunk_types,
@@ -300,7 +307,6 @@ def _apply_chunk_filters(chunks: list[SemanticChunk], filters: dict[str, Any]) -
 
 def _create_chunked_prompt(chunks: list[SemanticChunk], original_data: dict[str, Any]) -> str:
     """Create a context-aware prompt using semantic chunks."""
-    
     # Group chunks by type for better organization
     chunk_groups = {}
     for chunk in chunks:
@@ -308,7 +314,7 @@ def _create_chunked_prompt(chunks: list[SemanticChunk], original_data: dict[str,
         if chunk_type not in chunk_groups:
             chunk_groups[chunk_type] = []
         chunk_groups[chunk_type].append(chunk)
-    
+
     # Build prompt with organized chunks
     prompt = """You are a senior technical writer and product analyst tasked with understanding software development progress by analyzing semantically chunked GitHub data.
 
@@ -316,17 +322,19 @@ The data has been processed into semantic chunks that preserve context and relat
 
 SEMANTIC CHUNKS BY TYPE:
 """
-    
+
     # Add chunks by type
     for chunk_type, type_chunks in chunk_groups.items():
         prompt += f"\n=== {chunk_type.upper().replace('_', ' ')} ===\n"
         for chunk in type_chunks[:5]:  # Limit chunks per type to avoid overwhelming
             prompt += f"\n{chunk.content}\n"
-            prompt += f"[Chunk ID: {chunk.metadata.chunk_id}, Priority: {chunk.metadata.priority}]\n"
-        
+            prompt += (
+                f"[Chunk ID: {chunk.metadata.chunk_id}, Priority: {chunk.metadata.priority}]\n"
+            )
+
         if len(type_chunks) > 5:
             prompt += f"\n... and {len(type_chunks) - 5} more {chunk_type} chunks\n"
-    
+
     # Add analysis context
     if "detailed_prs" in original_data:
         prompt += """
