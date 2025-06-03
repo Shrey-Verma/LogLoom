@@ -13,7 +13,7 @@ router = APIRouter(
 )
 
 
-@router.get("/")
+@router.get("")
 async def get_user_connections(
     current_user: UserAuthProfileDep,
     connection_repo: ConnectionRepository = Depends(get_connection_repository),

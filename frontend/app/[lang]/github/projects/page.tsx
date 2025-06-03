@@ -65,29 +65,16 @@ export default function ProjectSelectionPage() {
           },
         })
 
-      }
-      
-      if (!response.ok) {
-        // If failed, redirect to GitHub setup
-        console.log('No GitHub access detected, redirecting to setup...')
-        router.push('/en/github')
-        return
-      }
+      }      
 
       const data: RepositoriesResponse = await response.json()
       
-      // Check if we actually have repositories
-      if (!data.repositories || data.repositories.length === 0) {
-        console.log('No repositories accessible, redirecting to GitHub setup...')
-        router.push('/en/github')
-        return
+      if (data && data.repositories && data.repositories.length > 0) {
+        setRepositories(data.repositories)
       }
-      
-      setRepositories(data.repositories)
     } catch {
       // Network error or other issues - redirect to GitHub setup
-      console.log('Error fetching repositories, redirecting to GitHub setup...')
-      router.push('/en/github')
+      console.log('Error fetching repositories, redirecting to GitHub setup...')      
     } finally {
       setLoading(false)
     }
@@ -251,15 +238,6 @@ export default function ProjectSelectionPage() {
           ))}
         </div>
       )}
-
-      <div className="mt-8 text-center">
-        <Button 
-          variant="outline" 
-          onClick={() => router.push('/en/github')}
-        >
-          Back to GitHub Setup
-        </Button>
-      </div>
     </div>
   )
 } 

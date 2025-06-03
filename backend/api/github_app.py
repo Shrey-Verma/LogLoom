@@ -247,12 +247,19 @@ async def get_installation_repository_details(
 
 @router.get("/repositories/{owner}/{repo}/prs/detailed")
 async def get_detailed_prs_for_period(
-    owner: str, repo: str, start_date: str, end_date: str, installation_id: str | None = None
+    current_user: UserAuthProfileDep,
+    owner: str,
+    repo: str,
+    start_date: str,
+    end_date: str,
+    installation_id: str | None = None,
+    connection_repo: ConnectionRepository = Depends(get_connection_repository),
 ) -> dict[str, Any]:
     """Get detailed PR information including diffs for a specific date range."""
     try:
-        # Use provided installation_id or fall back to default from settings
-        inst_id = installation_id or settings.github_app_installation_id
+        connection = await _get_default_installation_id(connection_repo, current_user)
+
+        inst_id = installation_id or connection.provider_data["installation_id"]
         if not inst_id:
             raise HTTPException(status_code=401, detail="No GitHub App installation configured")
 
@@ -403,12 +410,19 @@ async def get_detailed_prs_for_period(
 
 @router.get("/repositories/{owner}/{repo}/commits/detailed")
 async def get_detailed_commits_for_period(
-    owner: str, repo: str, start_date: str, end_date: str, installation_id: str | None = None
+    current_user: UserAuthProfileDep,
+    owner: str,
+    repo: str,
+    start_date: str,
+    end_date: str,
+    installation_id: str | None = None,
+    connection_repo: ConnectionRepository = Depends(get_connection_repository),
 ) -> dict[str, Any]:
     """Get detailed commit information including diffs for a specific date range."""
     try:
-        # Use provided installation_id or fall back to default from settings
-        inst_id = installation_id or settings.github_app_installation_id
+        connection = await _get_default_installation_id(connection_repo, current_user)
+
+        inst_id = installation_id or connection.provider_data["installation_id"]
         if not inst_id:
             raise HTTPException(status_code=401, detail="No GitHub App installation configured")
 
@@ -441,18 +455,18 @@ async def get_detailed_commits_for_period(
             try:
                 commit_sha = commit.get("sha", "")
                 commit_details = connection.get_commit_diff_summary(owner, repo, commit_sha)
-                
+
                 # Extract commit data
                 commit_author = commit_details.get("author", {}).get("name", "")
                 if commit_author:
                     authors.add(commit_author)
-                
+
                 # Calculate stats
                 stats = commit_details.get("stats", {})
                 additions = stats.get("additions", 0)
                 deletions = stats.get("deletions", 0)
                 files_changed = len(commit_details.get("files", []))
-                
+
                 total_additions += additions
                 total_deletions += deletions
                 total_files_changed += files_changed
@@ -480,7 +494,9 @@ async def get_detailed_commits_for_period(
                 detailed_commits.append(detailed_commit)
 
             except Exception as e:
-                logger.warning("Error getting detailed info for commit %s: %s", commit.get("sha", "unknown"), e)
+                logger.warning(
+                    "Error getting detailed info for commit %s: %s", commit.get("sha", "unknown"), e
+                )
                 # Add basic commit info even if detailed fetch fails
                 basic_commit = {
                     "sha": commit.get("sha", ""),
