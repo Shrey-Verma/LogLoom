@@ -1,4 +1,6 @@
+from datetime import datetime
 from typing import Any, NamedTuple
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -32,3 +34,15 @@ class ConnectionHealth(NamedTuple):
 
     healthy: bool
     error: str | None = None
+
+
+class UserConnection(BaseModel):
+    """Model representing a connection to a service."""
+
+    id: UUID
+    user_id: UUID
+    name: str
+    connection_provider: str
+    provider_data: dict[str, Any]
+    created_at: datetime | None = None
+    updated_at: datetime | None = None

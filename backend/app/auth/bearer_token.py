@@ -60,7 +60,6 @@ async def decode_token(
         )
         await supabase_client.initialize()
         response = await supabase_client.async_client.auth.get_user(access_token)
-        print("response", response)
 
         if not response:
             return AuthResponse()

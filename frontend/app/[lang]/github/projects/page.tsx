@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Github, GitPullRequest, Lock, Unlock, ExternalLink, ArrowRight } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "@/providers/session-provider"
+import { getGithubConnectionByUser } from "@/domains/connection/connection-service"
 
 interface Repository {
   id: string
@@ -42,12 +43,14 @@ export default function ProjectSelectionPage() {
       setLoading(true)
       
       // Get installation_id from localStorage or URL params
-      const installationId = localStorage.getItem('github_app_installation_id') || searchParams.get('installation_id')
+      const githubConnection = session ? await getGithubConnectionByUser(session) : null  
+      
+      // If that fails, try with a specific installation ID if we have one
       
       let response;
-      if (installationId) {
+      if (githubConnection) {
         // Always use installation-specific endpoint when we have an installation_id
-        response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories`, {
+        response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${githubConnection.provider_data["installation_id"]}/repositories`, {
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${session?.access_token}`,
@@ -61,29 +64,17 @@ export default function ProjectSelectionPage() {
             'Authorization': `Bearer ${session?.access_token}`,
           },
         })
-      }
-      
-      if (!response.ok) {
-        // If failed, redirect to GitHub setup
-        console.log('No GitHub access detected, redirecting to setup...')
-        router.push('/en/github')
-        return
-      }
+
+      }      
 
       const data: RepositoriesResponse = await response.json()
       
-      // Check if we actually have repositories
-      if (!data.repositories || data.repositories.length === 0) {
-        console.log('No repositories accessible, redirecting to GitHub setup...')
-        router.push('/en/github')
-        return
+      if (data && data.repositories && data.repositories.length > 0) {
+        setRepositories(data.repositories)
       }
-      
-      setRepositories(data.repositories)
     } catch {
       // Network error or other issues - redirect to GitHub setup
-      console.log('Error fetching repositories, redirecting to GitHub setup...')
-      router.push('/en/github')
+      console.log('Error fetching repositories, redirecting to GitHub setup...')      
     } finally {
       setLoading(false)
     }
@@ -94,9 +85,7 @@ export default function ProjectSelectionPage() {
     const installationId = searchParams.get('installation_id')
     console.log('installationId', installationId)
     
-    if (installationId) {
-      // Store the installation ID for future use
-      localStorage.setItem('github_app_installation_id', installationId)
+    if (installationId) {      
       
       // Clean the URL by removing the installation_id parameter
       const newUrl = window.location.pathname
@@ -249,15 +238,6 @@ export default function ProjectSelectionPage() {
           ))}
         </div>
       )}
-
-      <div className="mt-8 text-center">
-        <Button 
-          variant="outline" 
-          onClick={() => router.push('/en/github')}
-        >
-          Back to GitHub Setup
-        </Button>
-      </div>
     </div>
   )
 } 

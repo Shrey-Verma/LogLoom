@@ -93,7 +93,7 @@ class UserRepository:
         try:
             response: PostgrestAPIResponse = await (
                 self.client.table(self._TABLE_NAME)
-                .insert(map_supabase_user_to_user(user).model_dump())
+                .insert(map_supabase_user_to_user(user).model_dump(mode="json"))
                 .execute()
             )
 

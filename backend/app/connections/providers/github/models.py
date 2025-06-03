@@ -51,3 +51,9 @@ class AISummary(BaseModel):
     """Model representing AI Summary of a GitHub Pull Request."""
 
     summary: str
+
+
+class GithubAppInstallationConnectionData(BaseModel):
+    """Model representing data for a GitHub connection."""
+
+    installation_id: str
