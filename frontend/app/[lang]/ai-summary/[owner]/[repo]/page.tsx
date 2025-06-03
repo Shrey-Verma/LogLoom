@@ -283,30 +283,103 @@ export default function ProjectAISummaryPage() {
       console.log(`   Total deletions: -${detailedPRData.period_statistics.total_deletions}`);
       console.log(`   Files changed: ${detailedPRData.period_statistics.total_files_changed}`);
       
-      console.log('🚀 STEP 3: Generating enhanced AI summary with detailed PR data...');
-      
-      // Prepare enhanced data for AI summary
-      const enhancedSummaryData = {
-        repository: detailedPRData.repository,
-        period_statistics: detailedPRData.period_statistics,
-        week_data: {
-          title: week.title,
-          start_date: week.startDateISO,
-          end_date: week.endDateISO,
-          description: week.description,
-          details: week.details
-        },
-        detailed_prs: detailedPRData.pull_requests,
-        context: {
-          week_id: week.id,
-          week_status: week.status,
-          analysis_type: "detailed_weekly_summary",
-          total_prs_in_period: detailedPRData.total_prs_found
+      // Check if we found any PRs, if not, fallback to commit data
+      let enhancedSummaryData;
+      if (detailedPRData.total_prs_found === 0) {
+        console.log('📝 NO PRS FOUND: Falling back to commit analysis for this week...');
+        
+        // Fetch detailed commit data as fallback
+        let detailedCommitResponse;
+        if (installationId) {
+          const detailedCommitUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${projectData.repository.full_name.split('/')[0]}/${projectData.repository.full_name.split('/')[1]}/commits/detailed?start_date=${encodeURIComponent(week.startDateISO)}&end_date=${encodeURIComponent(week.endDateISO)}&installation_id=${installationId}`;
+          
+          detailedCommitResponse = await fetch(detailedCommitUrl, {
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${session?.access_token}`,
+            },
+          });
+        } else {
+          const detailedCommitUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${projectData.repository.full_name.split('/')[0]}/${projectData.repository.full_name.split('/')[1]}/commits/detailed?start_date=${encodeURIComponent(week.startDateISO)}&end_date=${encodeURIComponent(week.endDateISO)}`;
+          
+          detailedCommitResponse = await fetch(detailedCommitUrl, {
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${session?.access_token}`,
+            },
+          });
         }
-      };
+
+        if (!detailedCommitResponse.ok) {
+          console.error('🔥 ERROR: Failed to fetch detailed commit data:', detailedCommitResponse.status);
+          throw new Error(`Failed to fetch detailed commit data: ${detailedCommitResponse.status}`);
+        }
+
+        const detailedCommitData = await detailedCommitResponse.json();
+        console.log('✅ DETAILED COMMIT DATA SUCCESS: Fetched comprehensive commit information');
+        console.log(`   Found ${detailedCommitData.total_commits_found} commits in this week`);
+        console.log(`   Total additions: +${detailedCommitData.period_statistics.total_additions}`);
+        console.log(`   Total deletions: -${detailedCommitData.period_statistics.total_deletions}`);
+        console.log(`   Files changed: ${detailedCommitData.period_statistics.total_files_changed}`);
+        console.log(`   Authors: ${detailedCommitData.period_statistics.authors?.join(', ') || 'None'}`);
+        
+        console.log('🚀 STEP 3: Generating enhanced AI summary with detailed commit data...');
+        
+        // Prepare enhanced data for AI summary using commits
+        enhancedSummaryData = {
+          repository: detailedCommitData.repository,
+          period_statistics: detailedCommitData.period_statistics,
+          week_data: {
+            title: week.title,
+            start_date: week.startDateISO,
+            end_date: week.endDateISO,
+            description: week.description,
+            details: week.details
+          },
+          commits: detailedCommitData.commits,
+          context: {
+            week_id: week.id,
+            week_status: week.status,
+            analysis_type: "detailed_weekly_commit_summary",
+            total_commits_in_period: detailedCommitData.total_commits_found,
+            fallback_reason: "no_prs_found"
+          }
+        };
+      } else {
+        console.log('🚀 STEP 3: Generating enhanced AI summary with detailed PR data...');
+        
+        // Prepare enhanced data for AI summary using PRs
+        enhancedSummaryData = {
+          repository: detailedPRData.repository,
+          period_statistics: detailedPRData.period_statistics,
+          week_data: {
+            title: week.title,
+            start_date: week.startDateISO,
+            end_date: week.endDateISO,
+            description: week.description,
+            details: week.details
+          },
+          detailed_prs: detailedPRData.pull_requests,
+          context: {
+            week_id: week.id,
+            week_status: week.status,
+            analysis_type: "detailed_weekly_summary",
+            total_prs_in_period: detailedPRData.total_prs_found
+          }
+        };
+      }
       
-      // Generate AI summary with enhanced data
-      console.log('🧠 AI GENERATION: Calling OpenAI API with enhanced PR data and code diffs...');
+      console.log('🧠 AI GENERATION: Calling OpenAI API with enhanced data and code diffs...');
+      
+      // DEBUG: Log the data being sent to AI API
+      console.log('📤 DEBUG: Data being sent to AI API:');
+      console.log('   Repository:', enhancedSummaryData.repository?.full_name || 'unknown');
+      console.log('   Analysis type:', enhancedSummaryData.context?.analysis_type);
+      console.log('   Period:', enhancedSummaryData.week_data?.start_date, 'to', enhancedSummaryData.week_data?.end_date);
+      console.log('   Data source:', enhancedSummaryData.detailed_prs ? 'pull_requests' : 'commits');
+      console.log('   Items to analyze:', enhancedSummaryData.detailed_prs?.length || enhancedSummaryData.commits?.length || 0);
+      console.log('   Period stats:', JSON.stringify(enhancedSummaryData.period_statistics, null, 2));
+      
       const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/ai-summary`, {
         method: 'POST',
         headers: {
@@ -316,10 +389,45 @@ export default function ProjectAISummaryPage() {
         body: JSON.stringify(enhancedSummaryData)
       });
       
+      // DEBUG: Log the raw response
+      console.log('📥 DEBUG: AI API Response Status:', response.status);
+      console.log('📥 DEBUG: AI API Response Headers:', Object.fromEntries(response.headers.entries()));
+      
       if (response.ok) {
         const aiSummary = await response.json();
+        
+        // DEBUG: Log the complete AI response structure
+        console.log('📥 DEBUG: Complete AI API Response Structure:');
+        console.log('   Full response keys:', Object.keys(aiSummary));
+        console.log('   ai_summary field exists:', 'ai_summary' in aiSummary);
+        console.log('   ai_summary value type:', typeof aiSummary.ai_summary);
+        console.log('   ai_summary length:', aiSummary.ai_summary?.length || 0);
+        console.log('   Complete response:', JSON.stringify(aiSummary, null, 2));
+        
+        // Check if the response indicates an error
+        if (aiSummary.status === 'error') {
+          console.error('🔥 AI API RETURNED ERROR:', aiSummary.error);
+          
+          // Handle specific error types
+          if (aiSummary.error && aiSummary.error.includes('context_length_exceeded')) {
+            console.error('📏 TOKEN LIMIT EXCEEDED: The data is too large for the AI model');
+            week.aiSummary = "⚠️ **Analysis Too Large**\n\nThis week had extensive code changes that exceed the AI model's token limit. Here's a summary of the key metrics:\n\n" +
+              `- **${enhancedSummaryData.period_statistics.total_commits || 0} commits** with significant changes\n` +
+              `- **+${enhancedSummaryData.period_statistics.total_additions || 0} additions**, **-${enhancedSummaryData.period_statistics.total_deletions || 0} deletions**\n` +
+              `- **${enhancedSummaryData.period_statistics.total_files_changed || 0} files** modified\n` +
+              `- **Contributors**: ${enhancedSummaryData.period_statistics.authors?.join(', ') || 'Unknown'}\n\n` +
+              "The changes were too extensive for detailed AI analysis. Consider viewing individual commits for more details.";
+          } else {
+            week.aiSummary = `❌ **AI Analysis Failed**\n\nError: ${aiSummary.error}\n\nPlease try again later or contact support if the issue persists.`;
+          }
+          
+          setSelectedWeek({...week});
+          return;
+        }
+        
+        // Normal success case - extract the AI summary
         const summaryText = aiSummary.ai_summary || "AI summary generated successfully.";
-        console.log('✅ AI GENERATION SUCCESS: Enhanced summary created with detailed PR analysis!');
+        console.log('✅ AI GENERATION SUCCESS: Enhanced summary created with detailed analysis!');
         console.log(`   Summary length: ${summaryText.length} characters`);
         console.log(`   Model used: ${aiSummary.model || 'unknown'}`);
         console.log(`   Token usage: ${JSON.stringify(aiSummary.token_usage || {})}`);
@@ -343,17 +451,19 @@ export default function ProjectAISummaryPage() {
             ai_summary: summaryText,
             ai_model: aiSummary.model || 'unknown',
             project_statistics: {
-              // Enhanced period-specific statistics
-              period_total_prs: detailedPRData.period_statistics.total_prs,
-              period_open_prs: detailedPRData.period_statistics.open_prs,
-              period_merged_prs: detailedPRData.period_statistics.merged_prs,
-              period_closed_prs: detailedPRData.period_statistics.closed_prs,
-              period_draft_prs: detailedPRData.period_statistics.draft_prs,
-              period_total_additions: detailedPRData.period_statistics.total_additions,
-              period_total_deletions: detailedPRData.period_statistics.total_deletions,
-              period_total_files_changed: detailedPRData.period_statistics.total_files_changed,
-              period_total_comments: detailedPRData.period_statistics.total_comments,
-              period_total_review_comments: detailedPRData.period_statistics.total_review_comments,
+              // Enhanced period-specific statistics (works for both PR and commit data)
+              period_total_prs: enhancedSummaryData.period_statistics.total_prs || 0,
+              period_open_prs: enhancedSummaryData.period_statistics.open_prs || 0,
+              period_merged_prs: enhancedSummaryData.period_statistics.merged_prs || 0,
+              period_closed_prs: enhancedSummaryData.period_statistics.closed_prs || 0,
+              period_draft_prs: enhancedSummaryData.period_statistics.draft_prs || 0,
+              period_total_commits: enhancedSummaryData.period_statistics.total_commits || 0,
+              period_total_additions: enhancedSummaryData.period_statistics.total_additions || 0,
+              period_total_deletions: enhancedSummaryData.period_statistics.total_deletions || 0,
+              period_total_files_changed: enhancedSummaryData.period_statistics.total_files_changed || 0,
+              period_total_comments: enhancedSummaryData.period_statistics.total_comments || 0,
+              period_total_review_comments: enhancedSummaryData.period_statistics.total_review_comments || 0,
+              period_unique_authors: enhancedSummaryData.period_statistics.unique_authors || 0,
               // Keep original project statistics for context
               project_total_prs: projectData.statistics.total_prs,
               project_open_prs: projectData.statistics.open_prs,
@@ -367,12 +477,15 @@ export default function ProjectAISummaryPage() {
             metadata: {
               week_description: week.description,
               week_details: week.details,
-              analysis_type: "enhanced_detailed_summary",
-              prs_analyzed: detailedPRData.total_prs_found,
+              analysis_type: enhancedSummaryData.context.analysis_type,
+              data_source: enhancedSummaryData.detailed_prs ? "pull_requests" : "commits",
+              prs_analyzed: enhancedSummaryData.context.total_prs_in_period || 0,
+              commits_analyzed: enhancedSummaryData.context.total_commits_in_period || 0,
               has_code_diffs: true,
-              has_pr_comments: detailedPRData.pull_requests.some((pr: any) => pr.comments && pr.comments.length > 0),
+              has_pr_comments: enhancedSummaryData.detailed_prs ? enhancedSummaryData.detailed_prs.some((pr: any) => pr.comments && pr.comments.length > 0) : false,
+              fallback_reason: enhancedSummaryData.context.fallback_reason || null,
               token_usage: aiSummary.token_usage || {},
-              date_range: detailedPRData.period_statistics.date_range
+              date_range: enhancedSummaryData.period_statistics.date_range
             }
           };
 
@@ -402,6 +515,22 @@ export default function ProjectAISummaryPage() {
       } else {
         const errorText = await response.text();
         console.error('🔥 AI GENERATION ERROR:', response.status, errorText);
+        
+        // DEBUG: Additional error details
+        console.error('🔥 DEBUG: AI API Error Details:');
+        console.error('   Status:', response.status);
+        console.error('   Status Text:', response.statusText);
+        console.error('   Headers:', Object.fromEntries(response.headers.entries()));
+        console.error('   Error Body:', errorText);
+        
+        // Try to parse error as JSON if possible
+        try {
+          const errorJson = JSON.parse(errorText);
+          console.error('   Parsed Error:', JSON.stringify(errorJson, null, 2));
+        } catch (e) {
+          console.error('   Raw Error Text:', errorText);
+        }
+        
         week.aiSummary = "Failed to generate AI summary. Please try again later.";
         setSelectedWeek({...week});
       }
@@ -642,7 +771,7 @@ export default function ProjectAISummaryPage() {
                 {aiSummaryLoading && (
                   <div className="flex items-center gap-2 text-purple-600">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-sm">Generating AI insights...</span>
+                    <span className="text-sm">Analyzing pull requests and commits for this week...</span>
                   </div>
                 )}
               </div>
@@ -679,17 +808,17 @@ export default function ProjectAISummaryPage() {
                     <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-lg border">
                       <div className="flex items-center justify-center space-x-2">
                         <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
-                        <span className="text-gray-600">Analyzing detailed PR data, code diffs, and generating enhanced insights...</span>
+                        <span className="text-gray-600">Analyzing pull requests and commits for this week...</span>
                       </div>
                       <div className="mt-4 space-y-2">
-                        <div className="text-xs text-center text-gray-500 mb-2">Processing pull requests for this week...</div>
+                        <div className="text-xs text-center text-gray-500 mb-2">Analyzing pull requests and commits for this week...</div>
                         <div className="h-3 bg-gray-200 rounded-full animate-pulse"></div>
                         <div className="h-3 bg-gray-200 rounded-full animate-pulse w-3/4"></div>
                         <div className="h-3 bg-gray-200 rounded-full animate-pulse w-1/2"></div>
                       </div>
                       <div className="mt-4 text-xs text-center text-gray-500">
-                        🔍 Fetching file changes and code diffs<br/>
-                        🧠 Generating AI analysis with enhanced context
+                        🔍 Fetching code changes and diffs from PRs or commits<br/>
+                        🧠 Generating comprehensive AI analysis
                       </div>
                     </div>
                   ) : selectedWeek.aiSummary ? (

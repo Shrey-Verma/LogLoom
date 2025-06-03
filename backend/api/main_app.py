@@ -5,13 +5,15 @@ from typing import Any
 from fastapi import (
     APIRouter,
     Depends,
+    HTTPException,
     Request,
 )
 
 from app.ai_summary.ai_summary_model import AISummary
 from app.ai_summary.ai_summary_repository import AISummaryRepository
 from app.auth.authenticate import authenticate
-from model.app import generate_ai_summary
+from model.app import generate_ai_summary, flatten_json
+from settings import settings
 
 router = APIRouter(
     prefix="",
@@ -23,27 +25,29 @@ logger = logging.getLogger(__name__)
 
 @router.get("/health")
 async def health_check() -> dict[str, str]:
-    return {"status": "healthy"}
+    """Health check endpoint."""
+    return {"status": "healthy", "timestamp": datetime.now(UTC).isoformat()}
 
 
 @router.get("/", dependencies=[Depends(authenticate)])
 async def root() -> dict[str, str]:
-    return {"message": "Hello, World!"}
+    """Root endpoint."""
+    return {"message": "Welcome to the Gebind AI Summary API", "timestamp": datetime.now(UTC).isoformat()}
 
 
 @router.get("/ai-summary")
 async def ai_summary(request: Request) -> dict[str, Any]:
     """Generate AI summary response with JSON output.
 
-    This endpoint accepts optional data and returns an AI-generated summary in JSON format.
-    Can be called with query parameters or without for a sample response.
+    This endpoint demonstrates the AI summary functionality.
+    For production use with POST data, use the /ai-summary POST endpoint.
     """
     try:
-        # Get query parameters if any
-        query_params = dict(request.query_params)
-
-        result = generate_ai_summary(query_params)
-
+        sample_data = {
+            "repository": {"name": "sample-repo", "owner": "sample-user"},
+            "statistics": {"total_prs": 5, "open_prs": 2},
+        }
+        result = generate_ai_summary(sample_data)
         logger.info("AI summary generated successfully")
         return result
 
@@ -69,6 +73,39 @@ async def ai_summary_post(data: dict[str, Any] | None = None) -> dict[str, Any]:
 
     except Exception as e:
         logger.error("Error generating AI summary via POST: %s", e)
+        return {
+            "status": "error",
+            "error": str(e),
+            "timestamp": datetime.now(UTC).isoformat(),
+        }
+
+
+@router.post("/ai-summary/debug-flatten")
+async def debug_flatten_json(data: dict[str, Any]) -> dict[str, Any]:
+    """Debug endpoint to test JSON flattening functionality.
+    
+    This endpoint shows the before/after structure of JSON flattening.
+    Send any nested JSON structure to see how it gets flattened.
+    """
+    try:
+        flattened_data = flatten_json(data)
+        
+        return {
+            "status": "success",
+            "original_data": data,
+            "flattened_data": flattened_data,
+            "statistics": {
+                "original_keys": len(str(data).split('"')),
+                "flattened_keys": len(flattened_data),
+                "original_size_chars": len(str(data)),
+                "flattened_size_chars": len(str(flattened_data)),
+                "sample_flattened_keys": list(flattened_data.keys())[:20]  # First 20 keys
+            },
+            "timestamp": datetime.now(UTC).isoformat(),
+        }
+    
+    except Exception as e:
+        logger.error("Error in debug flatten endpoint: %s", e)
         return {
             "status": "error",
             "error": str(e),

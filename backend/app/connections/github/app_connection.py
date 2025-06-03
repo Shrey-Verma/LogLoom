@@ -322,3 +322,99 @@ class GithubAppConnection(BaseModel):
             error_msg = f"Error getting app installations: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from e
+
+    def get_commits_by_date_range(
+        self, owner: str, repo: str, branch: str, since: str, until: str
+    ) -> list[dict]:
+        """Get commits for a specific branch within a date range."""
+        try:
+            commits = []
+            page = 1
+
+            while True:
+                response = self._get_session().get(
+                    f"https://api.github.com/repos/{owner}/{repo}/commits",
+                    params={
+                        "sha": branch,
+                        "since": since,
+                        "until": until,
+                        "page": page,
+                        "per_page": 100,
+                    },
+                    timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
+                )
+                response.raise_for_status()
+
+                page_commits = response.json()
+                if not page_commits:
+                    break
+
+                commits.extend(page_commits)
+                page += 1
+
+            return commits
+
+        except requests.RequestException as e:
+            error_msg = f"Error getting commits by date range: {e!s}"
+            logger.error(error_msg)
+            raise ValueError(error_msg) from e
+
+    def get_commit_details(self, owner: str, repo: str, commit_sha: str) -> dict:
+        """Get detailed information for a specific commit including diffs."""
+        try:
+            response = self._get_session().get(
+                f"https://api.github.com/repos/{owner}/{repo}/commits/{commit_sha}",
+                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
+            return response.json()
+
+        except requests.RequestException as e:
+            error_msg = f"Error getting commit details: {e!s}"
+            logger.error(error_msg)
+            raise ValueError(error_msg) from e
+
+    def get_commit_diff_summary(self, owner: str, repo: str, commit_sha: str) -> dict:
+        """Get a summary of changes for a specific commit."""
+        try:
+            commit_details = self.get_commit_details(owner, repo, commit_sha)
+
+            # Extract summary information
+            summary = {
+                "sha": commit_details.get("sha", ""),
+                "message": commit_details.get("commit", {}).get("message", ""),
+                "author": {
+                    "name": commit_details.get("commit", {}).get("author", {}).get("name", ""),
+                    "email": commit_details.get("commit", {}).get("author", {}).get("email", ""),
+                    "date": commit_details.get("commit", {}).get("author", {}).get("date", ""),
+                },
+                "committer": {
+                    "name": commit_details.get("commit", {}).get("committer", {}).get("name", ""),
+                    "email": commit_details.get("commit", {}).get("committer", {}).get("email", ""),
+                    "date": commit_details.get("commit", {}).get("committer", {}).get("date", ""),
+                },
+                "stats": commit_details.get("stats", {}),
+                "files": [],
+            }
+
+            # Process files with limited diff content
+            files = commit_details.get("files", [])
+            for file in files:
+                file_summary = {
+                    "filename": file.get("filename", ""),
+                    "status": file.get("status", ""),  # added, modified, removed, renamed
+                    "additions": file.get("additions", 0),
+                    "deletions": file.get("deletions", 0),
+                    "changes": file.get("changes", 0),
+                    "patch": file.get("patch", "")[:1500]
+                    if file.get("patch")
+                    else "",  # Limit patch size
+                }
+                summary["files"].append(file_summary)
+
+            return summary
+
+        except requests.RequestException as e:
+            error_msg = f"Error getting commit diff summary: {e!s}"
+            logger.error(error_msg)
+            raise ValueError(error_msg) from e

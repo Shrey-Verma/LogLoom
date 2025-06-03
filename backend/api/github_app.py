@@ -366,6 +366,136 @@ async def get_detailed_prs_for_period(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
+@router.get("/repositories/{owner}/{repo}/commits/detailed")
+async def get_detailed_commits_for_period(
+    owner: str, repo: str, start_date: str, end_date: str, installation_id: str | None = None
+) -> dict[str, Any]:
+    """Get detailed commit information including diffs for a specific date range."""
+    try:
+        # Use provided installation_id or fall back to default from settings
+        inst_id = installation_id or settings.github_app_installation_id
+        if not inst_id:
+            raise HTTPException(status_code=401, detail="No GitHub App installation configured")
+
+        connection = GithubAppConnection.from_installation_id(inst_id)
+
+        # Parse date range
+        try:
+            start_dt = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
+            end_dt = datetime.fromisoformat(end_date.replace("Z", "+00:00"))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=f"Invalid date format: {e}") from e
+
+        # Get repository details to get default branch
+        repository = connection.get_repository(owner, repo)
+        default_branch = repository.default_branch
+
+        # Get commits for the date range
+        commits_raw = connection.get_commits_by_date_range(
+            owner, repo, default_branch, start_dt.isoformat(), end_dt.isoformat()
+        )
+
+        # Get detailed information for each commit including files and diffs
+        detailed_commits = []
+        total_additions = 0
+        total_deletions = 0
+        total_files_changed = 0
+        authors = set()
+
+        for commit in commits_raw[:50]:  # Limit to 50 commits for performance
+            try:
+                commit_sha = commit.get("sha", "")
+                commit_details = connection.get_commit_diff_summary(owner, repo, commit_sha)
+                
+                # Extract commit data
+                commit_author = commit_details.get("author", {}).get("name", "")
+                if commit_author:
+                    authors.add(commit_author)
+                
+                # Calculate stats
+                stats = commit_details.get("stats", {})
+                additions = stats.get("additions", 0)
+                deletions = stats.get("deletions", 0)
+                files_changed = len(commit_details.get("files", []))
+                
+                total_additions += additions
+                total_deletions += deletions
+                total_files_changed += files_changed
+
+                detailed_commit = {
+                    "sha": commit_sha,
+                    "message": commit_details.get("message", ""),
+                    "author": {
+                        "name": commit_details.get("author", {}).get("name", ""),
+                        "email": commit_details.get("author", {}).get("email", ""),
+                        "date": commit_details.get("author", {}).get("date", ""),
+                    },
+                    "committer": {
+                        "name": commit_details.get("committer", {}).get("name", ""),
+                        "email": commit_details.get("committer", {}).get("email", ""),
+                        "date": commit_details.get("committer", {}).get("date", ""),
+                    },
+                    "url": commit.get("html_url", ""),
+                    "additions": additions,
+                    "deletions": deletions,
+                    "files_changed": files_changed,
+                    "files": commit_details.get("files", []),
+                    "stats": stats,
+                }
+                detailed_commits.append(detailed_commit)
+
+            except Exception as e:
+                logger.warning("Error getting detailed info for commit %s: %s", commit.get("sha", "unknown"), e)
+                # Add basic commit info even if detailed fetch fails
+                basic_commit = {
+                    "sha": commit.get("sha", ""),
+                    "message": commit.get("commit", {}).get("message", ""),
+                    "author": {
+                        "name": commit.get("commit", {}).get("author", {}).get("name", ""),
+                        "email": commit.get("commit", {}).get("author", {}).get("email", ""),
+                        "date": commit.get("commit", {}).get("author", {}).get("date", ""),
+                    },
+                    "committer": {
+                        "name": commit.get("commit", {}).get("committer", {}).get("name", ""),
+                        "email": commit.get("commit", {}).get("committer", {}).get("email", ""),
+                        "date": commit.get("commit", {}).get("committer", {}).get("date", ""),
+                    },
+                    "url": commit.get("html_url", ""),
+                    "additions": 0,
+                    "deletions": 0,
+                    "files_changed": 0,
+                    "files": [],
+                    "stats": {},
+                    "error": f"Could not fetch detailed info: {e!s}",
+                }
+                detailed_commits.append(basic_commit)
+
+        # Calculate period statistics
+        period_stats = {
+            "total_commits": len(detailed_commits),
+            "total_additions": total_additions,
+            "total_deletions": total_deletions,
+            "total_files_changed": total_files_changed,
+            "unique_authors": len(authors),
+            "authors": list(authors),
+            "date_range": {
+                "start": start_date,
+                "end": end_date,
+            },
+        }
+
+        return {
+            "repository": {"owner": owner, "name": repo, "full_name": f"{owner}/{repo}"},
+            "period_statistics": period_stats,
+            "commits": detailed_commits,
+            "total_commits_found": len(detailed_commits),
+        }
+
+    except Exception as e:
+        logger.error("Error getting detailed commits for %s/%s: %s", owner, repo, e)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
 async def handle_installation_event(event_data: dict[str, Any]) -> dict[str, Any]:
     """Handle GitHub App installation events."""
     action = event_data.get("action")
