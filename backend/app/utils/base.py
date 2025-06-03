@@ -339,7 +339,7 @@ Create a concise, user-focused update that highlights:
 
 • New features and functionality added
 • User experience improvements 
-• Bug fixes that affect user workflows
+• Bug fixes that affect user workflows, do not include internal fixes, code internals, only user facing changes.
 • Performance enhancements users will notice
 • API changes that impact integrations
 
@@ -370,7 +370,7 @@ Create a concise, user-focused update that highlights:
 
 • New features and functionality added
 • User experience improvements
-• Bug fixes that affect user workflows
+• Bug fixes that affect user workflows, do not include internal fixes, code internals, only user facing changes.
 • Performance enhancements users will notice
 • API changes that impact integrations
 
