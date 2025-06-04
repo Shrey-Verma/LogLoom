@@ -304,7 +304,7 @@ async def get_detailed_prs_for_period(
             if pr_in_range:
                 filtered_prs.append(pr)
 
-        filtered_prs = sorted(filtered_prs, key=lambda x: x.updated_at, reverse=True)[:MAX_DETAILED_PRS]
+        filtered_prs = sorted(filtered_prs, key=lambda x: x.updated_at, reverse=True)
 
         # Get detailed information for each PR including files and diffs
         detailed_prs = []
