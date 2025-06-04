@@ -506,12 +506,6 @@ async def get_detailed_commits_for_period(
             logger.error("Error fetching commits: %s", e)
             raise HTTPException(status_code=500, detail=f"Error fetching commits: {e}") from e
 
-        # PERFORMANCE OPTIMIZATION: Limit commits to prevent timeouts
-        MAX_DETAILED_COMMITS = 30  # Reduced from 50 to prevent timeouts
-        if len(commits_raw) > MAX_DETAILED_COMMITS:
-            logger.warning("Too many commits (%d), limiting to %d most recent", len(commits_raw), MAX_DETAILED_COMMITS)
-            commits_raw = commits_raw[:MAX_DETAILED_COMMITS]
-
         # Get detailed information for each commit including files and diffs
         detailed_commits = []
         total_additions = 0
@@ -633,7 +627,7 @@ async def get_detailed_commits_for_period(
                 "detailed_commits_processed": len(detailed_commits),
                 "successful_fetches": successful_commit_count,
                 "failed_fetches": failed_commit_count,
-                "limited_due_to_count": len(commits_raw) > MAX_DETAILED_COMMITS
+                "limited_due_to_count": len(commits_raw)
             }
         }
 
