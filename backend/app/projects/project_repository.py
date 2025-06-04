@@ -1,5 +1,4 @@
 import logging
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -19,6 +18,7 @@ class ProjectRepository:
     """Repository for interacting with the projects table in Supabase."""
 
     _TABLE_NAME = "projects"
+    _USER_PROJECT_TABLE_NAME = "user_projects"
 
     def __init__(self, client: AsyncSupabaseClient | None = None) -> None:
         """Initialize the ProjectRepository.
@@ -115,15 +115,18 @@ class ProjectRepository:
 
         """
         try:
-            project_data = project.model_dump(mode="json")
-
-            project_data["user_id"] = str(user_id)
-
-            now_iso = datetime.now(UTC).isoformat()
-            project_data["created_at"] = now_iso
-
             response: PostgrestAPIResponse = await (
-                self.client.table(self._TABLE_NAME).insert(project_data).execute()
+                self.client.table(self._TABLE_NAME)
+                .insert(project.model_dump(mode="json"))
+                .execute()
+            )
+
+            user_project_data = {
+                "user_id": str(user_id),
+                "project_id": str(project.id),
+            }
+            await (
+                self.client.table(self._USER_PROJECT_TABLE_NAME).insert(user_project_data).execute()
             )
 
             if response.data:

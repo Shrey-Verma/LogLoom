@@ -5,6 +5,7 @@ from api.events import lifespan
 from api.github_app import router as github_app_router
 from api.main_app import router as main_app_router
 from app.connections.connection_router import router as connection_router
+from app.projects.project_router import router as project_router
 from app.users.user_router import router as user_router
 
 
@@ -28,10 +29,11 @@ def create_app() -> FastAPI:
     )
 
     # Add routers
-    app.include_router(main_app_router)
-    app.include_router(github_app_router)
-    app.include_router(user_router)
     app.include_router(connection_router)
+    app.include_router(github_app_router)
+    app.include_router(main_app_router)
+    app.include_router(user_router)
+    app.include_router(project_router)
     return app
 
 

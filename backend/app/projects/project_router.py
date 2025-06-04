@@ -45,7 +45,7 @@ def get_project_repository() -> ProjectRepository:
     return ProjectRepository()
 
 
-@router.post("/", response_model=Project, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=Project, status_code=status.HTTP_201_CREATED)
 async def create_project_endpoint(
     project_create_data: ProjectCreate,
     current_user: UserAuthProfileDep,
@@ -74,7 +74,7 @@ async def create_project_endpoint(
     return created_project
 
 
-@router.get("/", response_model=list[Project])
+@router.get("", response_model=list[Project])
 async def get_projects_for_current_user_endpoint(
     current_user: UserAuthProfileDep,
     repo: ProjectRepository = Depends(get_project_repository),
