@@ -2,6 +2,7 @@ import logging
 import time
 from pathlib import Path
 from typing import Self
+import base64
 
 import jwt
 import requests
@@ -416,5 +417,37 @@ class GithubAppConnection(BaseModel):
 
         except requests.RequestException as e:
             error_msg = f"Error getting commit diff summary: {e!s}"
+            logger.error(error_msg)
+            raise ValueError(error_msg) from e
+
+    def get_repository_readme(self, owner: str, repo: str) -> dict:
+        """Get the README file content for a repository."""
+        try:
+            response = self._get_session().get(
+                f"https://api.github.com/repos/{owner}/{repo}/readme",
+                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
+            readme_data = response.json()
+            
+            # Decode the base64 content
+            content = base64.b64decode(readme_data.get("content", "")).decode('utf-8')
+            
+            return {
+                "name": readme_data.get("name", ""),
+                "path": readme_data.get("path", ""),
+                "sha": readme_data.get("sha", ""),
+                "size": readme_data.get("size", 0),
+                "url": readme_data.get("url", ""),
+                "html_url": readme_data.get("html_url", ""),
+                "git_url": readme_data.get("git_url", ""),
+                "download_url": readme_data.get("download_url", ""),
+                "type": readme_data.get("type", ""),
+                "content": content,
+                "encoding": readme_data.get("encoding", ""),
+            }
+            
+        except requests.RequestException as e:
+            error_msg = f"Error getting repository README: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from e

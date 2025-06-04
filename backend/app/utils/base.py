@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timezone
 from typing import Any
 
 from openai import OpenAI
@@ -13,6 +13,8 @@ from app.data.json_chunker import (
     filter_chunks,
 )
 from settings import settings
+# Import Weaviate client for RAG
+from app.data.weaviate_client import get_weaviate_client
 
 
 def flatten_json(data: dict[str, Any], parent_key: str = "", sep: str = ".") -> dict[str, Any]:
@@ -140,6 +142,106 @@ def _analyze_chunks(chunks: list[SemanticChunk]) -> dict[str, Any]:
         analysis["average_chunk_size"] = analysis["total_content_length"] // len(chunks)
 
     return analysis
+
+
+def generate_rag_enhanced_summary(
+    query: str,
+    github_data: dict[str, Any] | None = None,
+    search_limit: int = 5,
+    chunk_filters: dict[str, Any] | None = None,
+    store_new_data: bool = True
+) -> dict[str, Any]:
+    """Generate AI summary enhanced with RAG retrieval from vector database.
+    
+    This function:
+    1. Optionally processes and stores new GitHub data
+    2. Searches vector database for relevant chunks based on query
+    3. Uses retrieved chunks as context for AI summary generation
+    
+    Args:
+        query: Search query to find relevant context
+        github_data: Optional new GitHub data to process and store
+        search_limit: Number of chunks to retrieve from vector DB
+        chunk_filters: Optional filters for chunk search
+        store_new_data: Whether to store new data in vector DB
+        
+    Returns:
+        Dictionary containing AI summary and metadata
+    """
+    try:
+        weaviate_client = get_weaviate_client()
+        
+        # If new GitHub data provided, process and optionally store it
+        new_chunks_stored = None
+        if github_data:
+            # Chunk the new data
+            new_chunks = chunk_github_json(github_data)
+            
+            if store_new_data and new_chunks:
+                store_result = weaviate_client.store_chunks(new_chunks)
+                new_chunks_stored = store_result
+                print(f"🔄 STORED: {store_result.get('stored_count', 0)} new chunks in vector DB")
+        
+        # Search for relevant chunks
+        search_filters = chunk_filters or {}
+        search_result = weaviate_client.search_chunks(
+            query=query,
+            limit=search_limit,
+            **search_filters
+        )
+        
+        if search_result["status"] != "success":
+            raise RuntimeError(f"Vector search failed: {search_result.get('error')}")
+        
+        retrieved_chunks = search_result["chunks"]
+        print(f"🔍 RETRIEVED: {len(retrieved_chunks)} relevant chunks from vector DB")
+        
+        # Create enhanced prompt with retrieved context
+        prompt = _create_rag_prompt(query, retrieved_chunks, github_data)
+        
+        # Generate AI response using OpenAI
+        client = OpenAI(api_key=settings.openai_api_key)
+        response = client.chat.completions.create(
+            model="gpt-4",
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=1500,
+            temperature=0.7,
+        )
+        
+        ai_response = response.choices[0].message.content
+        
+        result = {
+            "status": "success",
+            "query": query,
+            "ai_summary": ai_response,
+            "model": "gpt-4",
+            "rag_context": {
+                "chunks_retrieved": len(retrieved_chunks),
+                "search_filters": search_filters,
+                "retrieved_chunks": retrieved_chunks,
+            },
+            "token_usage": {
+                "prompt_tokens": response.usage.prompt_tokens,
+                "completion_tokens": response.usage.completion_tokens,
+                "total_tokens": response.usage.total_tokens,
+            },
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "processing_method": "rag_enhanced",
+        }
+        
+        if new_chunks_stored:
+            result["new_data_processed"] = new_chunks_stored
+        
+        return result
+        
+    except Exception as e:
+        return {
+            "status": "error",
+            "error": str(e),
+            "query": query,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "processing_method": "rag_enhanced",
+        }
 
 
 def generate_ai_summary(
@@ -306,6 +408,61 @@ def _apply_chunk_filters(
         languages=filters.get("languages"),
         min_priority=filters.get("min_priority", 1),
     )
+
+
+def _create_rag_prompt(query: str, retrieved_chunks: list[dict], github_data: dict[str, Any] | None = None) -> str:
+    """Create a RAG-enhanced prompt using retrieved chunks from vector database."""
+    
+    # Format retrieved context
+    rag_context = "\n\n".join([
+        f"**{chunk['chunk_type'].upper()}** (Priority: {chunk.get('priority', 'N/A')}, Author: {chunk.get('author', 'N/A')}):\n{chunk['content']}"
+        for chunk in retrieved_chunks
+    ])
+
+    prompt = f"""You are a senior technical writer and product analyst. Your task is to generate a customer-facing changelog using development context provided below.
+
+You have access to summarized information from GitHub pull requests, including code changes and descriptions, structured from a vector database.
+
+---
+
+**USER QUERY:** {query}
+
+**RELEVANT CONTEXT FROM VECTOR DATABASE:**
+{rag_context}
+
+---
+
+### 🎯 Output Instructions:
+
+Write a clean, user-facing changelog in the following format:
+
+---
+
+## Improvements
+- [One-line description of user-facing improvement]
+- [Another improvement...]
+
+## Bug Fixes
+- [One-line description of user-facing fix]
+- ...
+
+---
+
+Each bullet point must:
+- Be one line
+- Use simple, clear, non-technical language
+- Start with a verb or user-centric phrase (e.g. "Improved", "Now lets you", "Fixed an issue that...")
+- Focus **only** on what changed from the user's perspective (not from the developer's point of view)
+- Omit all references to commits, PRs, code diffs, lines added/removed, etc.
+
+Do not include a section on "Development Activity Overview", "file count", or stats unless directly useful to a user.
+
+Write in a **professional yet conversational** tone. Think like you're writing release notes for Notion, Linear, or Figma.
+
+Only include **Improvements** and **Bug Fixes** sections.
+
+"""
+    return prompt
 
 
 def _create_chunked_prompt(chunks: list[SemanticChunk], original_data: dict[str, Any]) -> str:

@@ -7,14 +7,16 @@ from fastapi import (
     Depends,
     Request,
 )
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette import status
 from openai import OpenAI
 
 from app.ai_summary.ai_summary_model import AISummary
 from app.ai_summary.ai_summary_repository import AISummaryRepository
 from app.auth.authenticate import authenticate
-from app.data.json_chunker import chunk_github_json
+from app.utils.base import generate_ai_summary
 from app.data.weaviate_client import get_weaviate_client
-from app.utils.base import chunk_data_for_rag, flatten_json, generate_ai_summary
+from app.data.json_chunker import chunk_github_json
 from settings import settings
 
 router = APIRouter(
@@ -70,6 +72,7 @@ async def ai_summary_post(data: dict[str, Any] | None = None) -> dict[str, Any]:
     """Generate AI summary response with JSON output via POST request.
 
     This endpoint accepts JSON data in the request body and returns an AI-generated summary.
+    Uses the advanced RAG-enhanced approach with semantic chunking.
     """
     try:
         result = generate_ai_summary(data)
@@ -78,170 +81,6 @@ async def ai_summary_post(data: dict[str, Any] | None = None) -> dict[str, Any]:
 
     except Exception as e:
         logger.error("Error generating AI summary via POST: %s", e)
-        return {
-            "status": "error",
-            "error": str(e),
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-
-
-@router.post("/ai-summary/debug-flatten")
-async def debug_flatten_json(data: dict[str, Any]) -> dict[str, Any]:
-    """Debug endpoint to test JSON flattening functionality.
-
-    This endpoint shows the before/after structure of JSON flattening.
-    Send any nested JSON structure to see how it gets flattened.
-    """
-    try:
-        flattened_data = flatten_json(data)
-
-        return {
-            "status": "success",
-            "original_data": data,
-            "flattened_data": flattened_data,
-            "statistics": {
-                "original_keys": len(str(data).split('"')),
-                "flattened_keys": len(flattened_data),
-                "original_size_chars": len(str(data)),
-                "flattened_size_chars": len(str(flattened_data)),
-                "sample_flattened_keys": list(flattened_data.keys())[:20],  # First 20 keys
-            },
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-
-    except Exception as e:
-        logger.error("Error in debug flatten endpoint: %s", e)
-        return {
-            "status": "error",
-            "error": str(e),
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-
-
-@router.post("/ai-summary/chunk")
-async def chunk_github_data_endpoint(data: dict[str, Any]) -> dict[str, Any]:
-    """Chunk GitHub data for RAG pipeline while maintaining context.
-
-    This endpoint takes GitHub data (PRs, commits, etc.) and creates
-    semantically meaningful chunks with proper metadata for embedding and retrieval.
-
-    Expected data structure:
-    {
-        "repository": {...},
-        "period_statistics": {...},
-        "detailed_prs": [...] or "commits": [...],
-        "week_data": {...},
-        "context": {...}
-    }
-    """
-    try:
-        result = chunk_data_for_rag(data)
-        logger.info(
-            "GitHub data chunked successfully: %d chunks created", result.get("total_chunks", 0)
-        )
-        return result
-
-    except Exception as e:
-        logger.error("Error chunking GitHub data: %s", e)
-        return {
-            "status": "error",
-            "error": str(e),
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-
-
-@router.post("/ai-summary/chunked")
-async def ai_summary_chunked(
-    data: dict[str, Any] | None = None, chunk_filters: dict[str, Any] | None = None
-) -> dict[str, Any]:
-    """Generate AI summary using the new chunking system for RAG.
-
-    This endpoint uses semantic chunking to create context-aware AI summaries
-    that maintain relationships between different parts of the GitHub data.
-
-    Request body can include:
-    - data: GitHub data to analyze
-    - chunk_filters: Optional filters for chunk selection
-      - chunk_types: List of chunk types to include
-      - pr_numbers: List of PR numbers to include
-      - authors: List of authors to include
-      - has_code: Boolean to include only chunks with code
-      - languages: List of programming languages to include
-      - min_priority: Minimum priority level (1-5)
-    """
-    try:
-        result = generate_ai_summary(data=data, use_chunking=True, chunk_filters=chunk_filters)
-        logger.info("Chunked AI summary generated successfully")
-        return result
-
-    except Exception as e:
-        logger.error("Error generating chunked AI summary: %s", e)
-        return {
-            "status": "error",
-            "error": str(e),
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-
-
-@router.post("/ai-summary/compare")
-async def compare_chunked_vs_flattened(data: dict[str, Any]) -> dict[str, Any]:
-    """Compare AI summaries generated using chunked vs flattened approaches.
-
-    This endpoint generates summaries using both the new chunking system and
-    the existing flattened approach, allowing for comparison of results.
-    """
-    try:
-        # Generate summary using chunking
-        chunked_result = generate_ai_summary(data=data, use_chunking=True)
-
-        # Generate summary using flattening
-        flattened_result = generate_ai_summary(data=data, use_chunking=False)
-
-        return {
-            "status": "success",
-            "chunked_summary": chunked_result,
-            "flattened_summary": flattened_result,
-            "comparison": {
-                "chunked_tokens": chunked_result.get("token_usage", {}).get("total_tokens", 0),
-                "flattened_tokens": flattened_result.get("token_usage", {}).get("total_tokens", 0),
-                "chunked_method": chunked_result.get("processing_method", "unknown"),
-                "flattened_method": flattened_result.get("processing_method", "unknown"),
-            },
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-
-    except Exception as e:
-        logger.error("Error comparing chunked vs flattened summaries: %s", e)
-        return {
-            "status": "error",
-            "error": str(e),
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
-
-
-@router.post("/ai-summary/analyze-chunks")
-async def analyze_chunk_distribution(data: dict[str, Any]) -> dict[str, Any]:
-    """Analyze the distribution and properties of chunks created from GitHub data.
-
-    This endpoint chunks the data and returns detailed analysis about
-    chunk types, sizes, languages, authors, and other metadata properties.
-    """
-    try:
-        result = chunk_data_for_rag(data)
-
-        if result["status"] == "success":
-            return {
-                "status": "success",
-                "chunk_analysis": result["chunk_analysis"],
-                "total_chunks": result["total_chunks"],
-                "chunk_samples": result["chunks"][:5],  # First 5 chunks as examples
-                "timestamp": datetime.now(UTC).isoformat(),
-            }
-        else:
-            return result
-
-    except Exception as e:
-        logger.error("Error analyzing chunk distribution: %s", e)
         return {
             "status": "error",
             "error": str(e),
@@ -669,10 +508,8 @@ async def generate_rag_enhanced_summary(
 Based on this context and your analysis, provide a comprehensive response that:
 1. Directly addresses the query
 2. References specific information from the retrieved context
-3. Provides actionable insights and recommendations
-4. Highlights any patterns or trends visible in the data
-
-If the context doesn't fully answer the query, indicate what additional information might be helpful."""
+3. Highlights any patterns or trends visible in the data
+"""
 
         # Generate AI response using OpenAI
         client = OpenAI(api_key=settings.openai_api_key)
