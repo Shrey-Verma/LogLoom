@@ -183,8 +183,8 @@ async def get_repository_details(
             "recent_prs": [pr.model_dump() for pr in recent_prs],
         }
     except Exception as e:
-        logger.error("Error getting repository details for %s/%s: %s", owner, repo, e)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.warning("Error getting repository details for %s/%s: %s", owner, repo, e)
+        
 
 
 @router.get("/installation/{installation_id}/repositories/{owner}/{repo}/details")
@@ -240,7 +240,7 @@ async def get_installation_repository_details(
             "installation_id": installation_id,
         }
     except Exception as e:
-        logger.error(
+        logger.warning(
             "Error getting repository details for %s/%s (installation %s): %s",
             owner,
             repo,
@@ -654,50 +654,30 @@ async def get_detailed_commits_for_period(
 
 @router.get("/repositories/{owner}/{repo}/readme/process")
 async def process_repository_readme(
-    owner: str, repo: str, installation_id: str | None = None
+    current_user: UserAuthProfileDep,
+    owner: str,
+    repo: str,
+    installation_id: str | None = None,
+    connection_repo: ConnectionRepository = Depends(get_connection_repository)
 ) -> dict[str, Any]:
     """
     Capture README file, chunk it, embed it, and store it in vector database.
     This README context will be available for all future prompts related to this project.
     """
     try:
+
         logger.info("🚀 Starting README processing for repository: %s/%s", owner, repo)
         
-        # Use provided installation_id or fall back to default from settings
-        inst_id = installation_id or settings.github_app_installation_id
+        connection = await _get_default_installation_id(connection_repo, current_user)
+
+        inst_id = installation_id or connection.provider_data["installation_id"]
         if not inst_id:
-            logger.error("❌ No GitHub App installation configured")
             raise HTTPException(status_code=401, detail="No GitHub App installation configured")
 
-        logger.info("🔑 Using GitHub App installation ID: %s", inst_id)
         connection = GithubAppConnection.from_installation_id(inst_id)
-        logger.info("✅ GitHub App connection established successfully")
 
-        # Get README content
-        logger.info("📄 Fetching README content from GitHub API...")
-        try:
-            readme_data = connection.get_repository_readme(owner, repo)
-            logger.info("✅ README fetched successfully:")
-            logger.info("   📝 File: %s", readme_data.get("name"))
-            logger.info("   📏 Size: %s bytes", readme_data.get("size"))
-            logger.info("   🔗 HTML URL: %s", readme_data.get("html_url"))
-            logger.info("   📊 Content length: %s characters", len(readme_data.get("content", "")))
-        except ValueError as e:
-            if "404" in str(e):
-                logger.error("❌ README file not found for repository %s/%s", owner, repo)
-                raise HTTPException(status_code=404, detail="README file not found for this repository")
-            logger.error("❌ Error fetching README: %s", e)
-            raise HTTPException(status_code=500, detail=f"Error fetching README: {e}")
-
-        # Get repository details for additional context
-        logger.info("🏛️ Fetching repository details...")
         repository = connection.get_repository(owner, repo)
-        logger.info("✅ Repository details fetched:")
-        logger.info("   🏷️ Name: %s", repository.name)
-        logger.info("   📝 Description: %s", repository.description)
-        logger.info("   🌿 Default branch: %s", repository.default_branch)
 
-        # Create metadata for the README chunks
         current_time = datetime.now(UTC)
         logger.info("⏰ Processing timestamps:")
         logger.info("   🕐 Current time (UTC): %s", current_time.isoformat())
@@ -706,6 +686,17 @@ async def process_repository_readme(
         logger.info("   📊 Period end: %s", current_time.isoformat())
         logger.info("   🔍 These dates will be passed to LLM context for: %s/%s", owner, repo)
         
+        readme_data = connection.get_repository_readme(owner, repo)
+
+        if not readme_data:
+            readme_data = {
+                "name": "README.md",
+                "path": "README.md",
+                "size": 0,
+                "html_url": f"https://github.com/{owner}/{repo}/blob/main/README.md",
+                "content": ""
+            }
+
         chunk_metadata = ChunkMetadata(
             chunk_id=f"{owner}_{repo}_readme_metadata",
             repository_owner=owner,
@@ -724,8 +715,37 @@ async def process_repository_readme(
         # Chunk the README content
         readme_content = readme_data.get("content", "")
         if not readme_content.strip():
-            logger.error("❌ README file is empty for %s/%s", owner, repo)
-            raise HTTPException(status_code=400, detail="README file is empty")
+            logger.info("ℹ️ README file is empty for %s/%s, skipping chunking and storage", owner, repo)
+            return {
+                "status": "skipped",
+                "repository": {
+                    "owner": owner,
+                    "name": repo,
+                    "full_name": f"{owner}/{repo}",
+                    "description": repository.description,
+                    "html_url": repository.html_url
+                },
+                "readme": {
+                    "name": readme_data.get("name"),
+                    "path": readme_data.get("path"),
+                    "size": readme_data.get("size", 0),
+                    "html_url": readme_data.get("html_url"),
+                    "content_length": 0
+                },
+                "processing": {
+                    "chunks_created": 0,
+                    "chunks_stored": 0,
+                    "chunks_failed": 0,
+                    "total_characters": 0,
+                    "processing_timestamp": current_time.isoformat(),
+                    "skip_reason": "empty_readme"
+                },
+                "vector_storage": {
+                    "status": "skipped",
+                    "message": "README is empty, no chunks to store"
+                },
+                "message": f"README is empty for {owner}/{repo}. No processing required."
+            }
 
         logger.info("🔄 Starting README content chunking process...")
         logger.info("   📏 Total content length: %s characters", len(readme_content))
@@ -850,33 +870,29 @@ async def process_repository_readme(
         logger.info("     📏 Average chunk size: %s characters", avg_size)
         logger.info("     🕐 All chunks use timestamp: %s (will be available to LLM)", current_time.isoformat())
 
-        if not chunks:
-            logger.error("❌ Could not create chunks from README content for %s/%s", owner, repo)
-            raise HTTPException(status_code=400, detail="Could not create chunks from README content")
-
-        # Store chunks in vector database
-        logger.info("🗄️ Storing chunks in vector database...")
-        try:
-            weaviate_client = get_weaviate_client()
-            logger.info("✅ Weaviate client initialized successfully")
-            
-            logger.info("🔄 Starting vector storage process for %s chunks...", len(chunks))
-            store_result = weaviate_client.store_chunks(chunks)
-            
-            logger.info("📊 Vector storage results:")
-            logger.info("   ✅ Status: %s", store_result.get("status"))
-            logger.info("   📦 Total chunks processed: %s", store_result.get("total_chunks"))
-            logger.info("   ✅ Successfully stored: %s", store_result.get("stored_count"))
-            logger.info("   ❌ Failed to store: %s", store_result.get("failed_count"))
-            logger.info("   ⏰ Storage timestamp: %s", store_result.get("timestamp"))
-            
-            if store_result["status"] != "success":
-                logger.error("❌ Vector storage failed: %s", store_result.get('error'))
-                raise HTTPException(status_code=500, detail=f"Failed to store chunks: {store_result.get('error')}")
+        if chunks:
+            logger.info("🗄️ Storing chunks in vector database...")
+            try:
+                weaviate_client = get_weaviate_client()
+                logger.info("✅ Weaviate client initialized successfully")
                 
-        except Exception as e:
-            logger.error("❌ Error storing README chunks in vector database for %s/%s: %s", owner, repo, e)
-            raise HTTPException(status_code=500, detail=f"Vector database error: {e}")
+                logger.info("🔄 Starting vector storage process for %s chunks...", len(chunks))
+                store_result = weaviate_client.store_chunks(chunks)
+                
+                logger.info("📊 Vector storage results:")
+                logger.info("   ✅ Status: %s", store_result.get("status"))
+                logger.info("   📦 Total chunks processed: %s", store_result.get("total_chunks"))
+                logger.info("   ✅ Successfully stored: %s", store_result.get("stored_count"))
+                logger.info("   ❌ Failed to store: %s", store_result.get("failed_count"))
+                logger.info("   ⏰ Storage timestamp: %s", store_result.get("timestamp"))
+                
+                if store_result["status"] != "success":
+                    logger.error("❌ Vector storage failed: %s", store_result.get('error'))
+                    raise HTTPException(status_code=500, detail=f"Failed to store chunks: {store_result.get('error')}")
+                    
+            except Exception as e:
+                logger.error("❌ Error storing README chunks in vector database for %s/%s: %s", owner, repo, e)
+                raise HTTPException(status_code=500, detail=f"Vector database error: {e}")
 
         # Create summary response
         logger.info("📋 Preparing response summary...")

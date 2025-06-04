@@ -246,6 +246,20 @@ export default function ProjectAISummaryPage() {
       }
       
       console.log('🚀 STEP 2: Fetching detailed PR data for the selected week...');
+
+      const readmeResponse = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${projectData.repository.full_name.split('/')[0]}/${projectData.repository.full_name.split('/')[1]}/readme/process`, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`,
+        },
+      });
+
+      if (!readmeResponse.ok) {
+        console.error('ERROR: Failed to fetch readme data:', readmeResponse.status);
+        throw new Error(`Failed to fetch readme data: ${readmeResponse.status}`);
+      }
+      
+      const readmeData = await readmeResponse.json();
       
       // Get detailed PR data for the specific week period
       const installationId = localStorage.getItem('github_app_installation_id');
@@ -327,6 +341,7 @@ export default function ProjectAISummaryPage() {
         
         // Prepare enhanced data for AI summary using commits
         enhancedSummaryData = {
+          readme: readmeData,
           repository: detailedCommitData.repository,
           period_statistics: detailedCommitData.period_statistics,
           week_data: {
