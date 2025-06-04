@@ -1,6 +1,6 @@
 from dotenv import load_dotenv
-from pydantic_settings import BaseSettings
 from pydantic import Field
+from pydantic_settings import BaseSettings
 
 load_dotenv()
 
@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     github_app_id: str | None = None
     github_app_private_key_path: str | None = None
     github_app_name: str | None = None
+    github_app_installation_id: str | None = None
 
     openai_api_key: str
 

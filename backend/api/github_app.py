@@ -11,10 +11,18 @@ from app.connections.connection_repository import ConnectionRepository
 from app.connections.dependencies import get_connection_repository
 from app.connections.models import UserConnection
 from app.connections.providers.github.app_connection import GithubAppConnection
-from app.users.user_model import User
-from app.data.json_chunker import SemanticChunk, ChunkType, ChunkMetadata
+from app.data.json_chunker import ChunkMetadata, ChunkType, SemanticChunk
 from app.data.weaviate_client import get_weaviate_client
+from app.users.user_model import User
 from settings import settings
+
+# Constants for rate limiting and performance optimization
+MAX_PR_FILES = 50
+MAX_PR_COMMENTS = 20
+MAX_DETAILED_COMMITS = 30
+MAX_COMMIT_FILES = 20
+MIN_COMMENT_LENGTH = 50
+MIN_COMMIT_MESSAGE_LENGTH = 50
 
 logger = logging.getLogger(__name__)
 
@@ -131,60 +139,56 @@ async def get_repository_details(
     connection_repo: ConnectionRepository = Depends(get_connection_repository),
 ) -> dict[str, Any]:
     """Get detailed information about a specific repository including pull request statistics."""
-    try:
-        # Use provided installation_id or fall back to default from settings
-        inst_id = (
-            installation_id
-            or (await _get_default_installation_id(connection_repo, current_user)).provider_data[
-                "installation_id"
-            ]
-        )
-        if not inst_id:
-            raise HTTPException(status_code=401, detail="No GitHub App installation configured")
+    # Use provided installation_id or fall back to default from settings
+    if installation_id:
+        inst_id = installation_id
+    else:
+        default_connection = await _get_default_installation_id(connection_repo, current_user)
+        inst_id = default_connection.provider_data["installation_id"]
 
-        connection = GithubAppConnection.from_installation_id(inst_id)
+    if not inst_id:
+        raise HTTPException(status_code=401, detail="No GitHub App installation configured")
 
-        # Get repository details
-        repository = connection.get_repository(owner, repo)
+    connection = GithubAppConnection.from_installation_id(inst_id)
 
-        # Get pull requests for statistics
-        pull_requests = connection.list_pull_requests(owner, repo)
+    # Get repository details
+    repository = connection.get_repository(owner, repo)
 
-        # Calculate statistics
-        total_prs = len(pull_requests)
-        open_prs = len([pr for pr in pull_requests if pr.state == "open"])
-        closed_prs = len([pr for pr in pull_requests if pr.state == "closed" and not pr.merged_at])
-        merged_prs = len([pr for pr in pull_requests if pr.merged_at])
+    # Get pull requests for statistics
+    pull_requests = connection.list_pull_requests(owner, repo)
 
-        # Recent PRs (last 30 days)
-        thirty_days_ago = datetime.now(UTC) - timedelta(days=30)
-        recent_prs_30_days = len([pr for pr in pull_requests if pr.created_at > thirty_days_ago])
+    # Calculate statistics
+    total_prs = len(pull_requests)
+    open_prs = len([pr for pr in pull_requests if pr.state == "open"])
+    closed_prs = len([pr for pr in pull_requests if pr.state == "closed" and not pr.merged_at])
+    merged_prs = len([pr for pr in pull_requests if pr.merged_at])
 
-        # Calculate totals
-        total_comments = sum(pr.comments for pr in pull_requests)
-        total_additions = sum(pr.additions for pr in pull_requests)
-        total_deletions = sum(pr.deletions for pr in pull_requests)
+    # Recent PRs (last 30 days)
+    thirty_days_ago = datetime.now(UTC) - timedelta(days=30)
+    recent_prs_30_days = len([pr for pr in pull_requests if pr.created_at > thirty_days_ago])
 
-        # Get recent PRs (last 10)
-        recent_prs = sorted(pull_requests, key=lambda x: x.created_at, reverse=True)[:10]
+    # Calculate totals
+    total_comments = sum(pr.comments for pr in pull_requests)
+    total_additions = sum(pr.additions for pr in pull_requests)
+    total_deletions = sum(pr.deletions for pr in pull_requests)
 
-        return {
-            "repository": repository.model_dump(),
-            "statistics": {
-                "total_prs": total_prs,
-                "open_prs": open_prs,
-                "closed_prs": closed_prs,
-                "merged_prs": merged_prs,
-                "recent_prs_30_days": recent_prs_30_days,
-                "total_comments": total_comments,
-                "total_additions": total_additions,
-                "total_deletions": total_deletions,
-            },
-            "recent_prs": [pr.model_dump() for pr in recent_prs],
-        }
-    except Exception as e:
-        logger.warning("Error getting repository details for %s/%s: %s", owner, repo, e)
-        
+    # Get recent PRs (last 10)
+    recent_prs = sorted(pull_requests, key=lambda x: x.created_at, reverse=True)[:10]
+
+    return {
+        "repository": repository.model_dump(),
+        "statistics": {
+            "total_prs": total_prs,
+            "open_prs": open_prs,
+            "closed_prs": closed_prs,
+            "merged_prs": merged_prs,
+            "recent_prs_30_days": recent_prs_30_days,
+            "total_comments": total_comments,
+            "total_additions": total_additions,
+            "total_deletions": total_deletions,
+        },
+        "recent_prs": [pr.model_dump() for pr in recent_prs],
+    }
 
 
 @router.get("/installation/{installation_id}/repositories/{owner}/{repo}/details")
@@ -197,7 +201,7 @@ async def get_installation_repository_details(
     try:
         if not installation_id:
             raise HTTPException(status_code=400, detail="Installation ID is required")
-            
+
         connection = GithubAppConnection.from_installation_id(installation_id)
 
         # Get repository details
@@ -262,8 +266,10 @@ async def get_detailed_prs_for_period(
 ) -> dict[str, Any]:
     """Get detailed PR information including diffs for a specific date range."""
     try:
-        logger.info("Starting detailed PR fetch for %s/%s from %s to %s", owner, repo, start_date, end_date)
-        
+        logger.info(
+            "Starting detailed PR fetch for %s/%s from %s to %s", owner, repo, start_date, end_date
+        )
+
         connection = await _get_default_installation_id(connection_repo, current_user)
 
         inst_id = installation_id or connection.provider_data["installation_id"]
@@ -310,21 +316,26 @@ async def get_detailed_prs_for_period(
         detailed_prs = []
         successful_pr_count = 0
         failed_pr_count = 0
-        
+
         for i, pr in enumerate(filtered_prs):
             try:
-                logger.info("Processing PR #%d (%d/%d)", pr.number, i+1, len(filtered_prs))
-                
+                logger.info("Processing PR #%d (%d/%d)", pr.number, i + 1, len(filtered_prs))
+
                 # Add timeout protection for individual PR processing
                 files_raw = []
                 comments_raw = []
-                
+
                 try:
                     # Limit file fetching to prevent large diffs from timing out
                     files_raw = connection.get_pull_request_files(owner, repo, pr.number)
-                    if len(files_raw) > 50:  # Limit to 50 files max
-                        logger.warning("PR #%d has %d files, limiting to 50", pr.number, len(files_raw))
-                        files_raw = files_raw[:50]
+                    if len(files_raw) > MAX_PR_FILES:  # Limit to 50 files max
+                        logger.warning(
+                            "PR #%d has %d files, limiting to %d",
+                            pr.number,
+                            len(files_raw),
+                            MAX_PR_FILES,
+                        )
+                        files_raw = files_raw[:MAX_PR_FILES]
                 except Exception as e:
                     logger.warning("Error fetching files for PR #%d: %s", pr.number, e)
                     files_raw = []
@@ -332,9 +343,14 @@ async def get_detailed_prs_for_period(
                 try:
                     # Limit comments to prevent timeout
                     comments_raw = connection.get_pull_request_comments(owner, repo, pr.number)
-                    if len(comments_raw) > 20:  # Limit to 20 comments max
-                        logger.warning("PR #%d has %d comments, limiting to 20", pr.number, len(comments_raw))
-                        comments_raw = comments_raw[:20]
+                    if len(comments_raw) > MAX_PR_COMMENTS:  # Limit to 20 comments max
+                        logger.warning(
+                            "PR #%d has %d comments, limiting to %d",
+                            pr.number,
+                            len(comments_raw),
+                            MAX_PR_COMMENTS,
+                        )
+                        comments_raw = comments_raw[:MAX_PR_COMMENTS]
                 except Exception as e:
                     logger.warning("Error fetching comments for PR #%d: %s", pr.number, e)
                     comments_raw = []
@@ -348,9 +364,7 @@ async def get_detailed_prs_for_period(
                         "additions": file.get("additions", 0),
                         "deletions": file.get("deletions", 0),
                         "changes": file.get("changes", 0),
-                        "patch": file.get("patch", "")[:2000]
-                        if file.get("patch")
-                        else "",
+                        "patch": file.get("patch", "")[:2000] if file.get("patch") else "",
                     }
                     files_info.append(file_info)
 
@@ -441,8 +455,8 @@ async def get_detailed_prs_for_period(
                 "detailed_prs_processed": len(detailed_prs),
                 "successful_fetches": successful_pr_count,
                 "failed_fetches": failed_pr_count,
-                "limited_due_to_count": len(filtered_prs)
-            }
+                "limited_due_to_count": len(filtered_prs),
+            },
         }
 
         logger.info("Returning detailed PR data for %s/%s", owner, repo)
@@ -518,8 +532,8 @@ async def get_detailed_commits_for_period(
         for i, commit in enumerate(commits_raw):
             try:
                 commit_sha = commit.get("sha", "")
-                logger.info("Processing commit %s (%d/%d)", commit_sha[:8], i+1, len(commits_raw))
-                
+                logger.info("Processing commit %s (%d/%d)", commit_sha[:8], i + 1, len(commits_raw))
+
                 # Add timeout protection for individual commit processing
                 try:
                     commit_details = connection.get_commit_diff_summary(owner, repo, commit_sha)
@@ -531,7 +545,7 @@ async def get_detailed_commits_for_period(
                         "author": commit.get("commit", {}).get("author", {}),
                         "committer": commit.get("commit", {}).get("committer", {}),
                         "stats": {"additions": 0, "deletions": 0},
-                        "files": []
+                        "files": [],
                     }
 
                 # Extract commit data
@@ -544,12 +558,17 @@ async def get_detailed_commits_for_period(
                 additions = stats.get("additions", 0)
                 deletions = stats.get("deletions", 0)
                 files_data = commit_details.get("files", [])
-                
+
                 # Limit files to prevent huge payloads
-                if len(files_data) > 20:
-                    logger.warning("Commit %s has %d files, limiting to 20", commit_sha[:8], len(files_data))
-                    files_data = files_data[:20]
-                
+                if len(files_data) > MAX_COMMIT_FILES:
+                    logger.warning(
+                        "Commit %s has %d files, limiting to %d",
+                        commit_sha[:8],
+                        len(files_data),
+                        MAX_COMMIT_FILES,
+                    )
+                    files_data = files_data[:MAX_COMMIT_FILES]
+
                 files_changed = len(files_data)
 
                 total_additions += additions
@@ -558,7 +577,7 @@ async def get_detailed_commits_for_period(
 
                 detailed_commit = {
                     "sha": commit_sha,
-                    "message": commit_details.get("message", "")[:500],  # Limit message length
+                    "message": commit_details.get("message", "")[:MIN_COMMIT_MESSAGE_LENGTH],
                     "author": {
                         "name": commit_details.get("author", {}).get("name", ""),
                         "email": commit_details.get("author", {}).get("email", ""),
@@ -582,12 +601,16 @@ async def get_detailed_commits_for_period(
             except Exception as e:
                 failed_commit_count += 1
                 logger.warning(
-                    "Error getting detailed info for commit %s: %s", commit.get("sha", "unknown")[:8], e
+                    "Error getting detailed info for commit %s: %s",
+                    commit.get("sha", "unknown")[:8],
+                    e,
                 )
                 # Add basic commit info even if detailed fetch fails
                 basic_commit = {
                     "sha": commit.get("sha", ""),
-                    "message": commit.get("commit", {}).get("message", "")[:500],
+                    "message": commit.get("commit", {}).get("message", "")[
+                        :MIN_COMMIT_MESSAGE_LENGTH
+                    ],
                     "author": {
                         "name": commit.get("commit", {}).get("author", {}).get("name", ""),
                         "email": commit.get("commit", {}).get("author", {}).get("email", ""),
@@ -608,7 +631,11 @@ async def get_detailed_commits_for_period(
                 }
                 detailed_commits.append(basic_commit)
 
-        logger.info("Completed commit processing: %d successful, %d failed", successful_commit_count, failed_commit_count)
+        logger.info(
+            "Completed commit processing: %d successful, %d failed",
+            successful_commit_count,
+            failed_commit_count,
+        )
 
         # Calculate period statistics
         period_stats = {
@@ -627,8 +654,8 @@ async def get_detailed_commits_for_period(
                 "detailed_commits_processed": len(detailed_commits),
                 "successful_fetches": successful_commit_count,
                 "failed_fetches": failed_commit_count,
-                "limited_due_to_count": len(commits_raw)
-            }
+                "limited_due_to_count": len(commits_raw),
+            },
         }
 
         logger.info("Returning detailed commit data for %s/%s", owner, repo)
@@ -652,16 +679,15 @@ async def process_repository_readme(
     owner: str,
     repo: str,
     installation_id: str | None = None,
-    connection_repo: ConnectionRepository = Depends(get_connection_repository)
+    connection_repo: ConnectionRepository = Depends(get_connection_repository),
 ) -> dict[str, Any]:
-    """
-    Capture README file, chunk it, embed it, and store it in vector database.
+    """Capture README file, chunk it, embed it, and store it in vector database.
+
     This README context will be available for all future prompts related to this project.
     """
     try:
-
         logger.info("🚀 Starting README processing for repository: %s/%s", owner, repo)
-        
+
         connection = await _get_default_installation_id(connection_repo, current_user)
 
         inst_id = installation_id or connection.provider_data["installation_id"]
@@ -679,7 +705,7 @@ async def process_repository_readme(
         logger.info("   📊 Period start: %s", current_time.isoformat())
         logger.info("   📊 Period end: %s", current_time.isoformat())
         logger.info("   🔍 These dates will be passed to LLM context for: %s/%s", owner, repo)
-        
+
         readme_data = connection.get_repository_readme(owner, repo)
 
         if not readme_data:
@@ -688,28 +714,14 @@ async def process_repository_readme(
                 "path": "README.md",
                 "size": 0,
                 "html_url": f"https://github.com/{owner}/{repo}/blob/main/README.md",
-                "content": ""
+                "content": "",
             }
 
-        chunk_metadata = ChunkMetadata(
-            chunk_id=f"{owner}_{repo}_readme_metadata",
-            repository_owner=owner,
-            repository_name=repo,
-            repository_full_name=f"{owner}/{repo}",
-            created_at=current_time,
-            period_start=current_time.isoformat(),
-            period_end=current_time.isoformat(),
-            week_id=f"{current_time.year}-W{current_time.isocalendar()[1]}",
-            chunk_type=ChunkType.REPOSITORY_INFO,
-            file_path=readme_data.get("path", "README.md"),
-            author="repository",
-            priority=5  # High priority for README content
-        )
-
-        # Chunk the README content
         readme_content = readme_data.get("content", "")
         if not readme_content.strip():
-            logger.info("ℹ️ README file is empty for %s/%s, skipping chunking and storage", owner, repo)
+            logger.info(
+                "README file is empty for %s/%s, skipping chunking and storage", owner, repo
+            )
             return {
                 "status": "skipped",
                 "repository": {
@@ -717,14 +729,14 @@ async def process_repository_readme(
                     "name": repo,
                     "full_name": f"{owner}/{repo}",
                     "description": repository.description,
-                    "html_url": repository.html_url
+                    "html_url": repository.html_url,
                 },
                 "readme": {
                     "name": readme_data.get("name"),
                     "path": readme_data.get("path"),
                     "size": readme_data.get("size", 0),
                     "html_url": readme_data.get("html_url"),
-                    "content_length": 0
+                    "content_length": 0,
                 },
                 "processing": {
                     "chunks_created": 0,
@@ -732,13 +744,13 @@ async def process_repository_readme(
                     "chunks_failed": 0,
                     "total_characters": 0,
                     "processing_timestamp": current_time.isoformat(),
-                    "skip_reason": "empty_readme"
+                    "skip_reason": "empty_readme",
                 },
                 "vector_storage": {
                     "status": "skipped",
-                    "message": "README is empty, no chunks to store"
+                    "message": "README is empty, no chunks to store",
                 },
-                "message": f"README is empty for {owner}/{repo}. No processing required."
+                "message": f"README is empty for {owner}/{repo}. No processing required.",
             }
 
         logger.info("🔄 Starting README content chunking process...")
@@ -748,78 +760,99 @@ async def process_repository_readme(
         max_chunk_size = 2000
         overlap_size = 200
         chunks = []
-        
+
         logger.info("⚙️ Chunking configuration:")
         logger.info("   📏 Max chunk size: %s characters", max_chunk_size)
         logger.info("   🔄 Overlap size: %s characters", overlap_size)
-        
+
         # Split by paragraphs and then by size
-        paragraphs = readme_content.split('\n\n')
+        paragraphs = readme_content.split("\n\n")
         logger.info("   📄 Split into %s paragraphs", len(paragraphs))
-        
+
         current_chunk = ""
         chunk_index = 0
-        
+
         for i, paragraph in enumerate(paragraphs):
-            logger.debug("   🔄 Processing paragraph %s/%s (length: %s)", i+1, len(paragraphs), len(paragraph))
-            
+            logger.debug(
+                "   🔄 Processing paragraph %s/%s (length: %s)",
+                i + 1,
+                len(paragraphs),
+                len(paragraph),
+            )
+
             if len(current_chunk) + len(paragraph) + 2 <= max_chunk_size:
                 if current_chunk:
-                    current_chunk += '\n\n' + paragraph
+                    current_chunk += "\n\n" + paragraph
                 else:
                     current_chunk = paragraph
-                logger.debug("     ➕ Added to current chunk (new size: %s)", len(current_chunk))
+                logger.debug("     + Added to current chunk (new size: %s)", len(current_chunk))
+            elif current_chunk:
+                # Create chunk
+                chunk_id = f"{owner}_{repo}_readme_chunk_{chunk_index}"
+                logger.info("   📦 Creating chunk %s: %s", chunk_index + 1, chunk_id)
+                logger.info("     📏 Chunk size: %s characters", len(current_chunk))
+                logger.info(
+                    "     🔍 Has code: %s",
+                    any(
+                        keyword in current_chunk.lower()
+                        for keyword in ["```", "code", "function", "class", "import"]
+                    ),
+                )
+                logger.info("     ⏰ Chunk timestamp for LLM: %s", current_time.isoformat())
+
+                chunk = SemanticChunk(
+                    content=current_chunk.strip(),
+                    metadata=ChunkMetadata(
+                        chunk_id=chunk_id,
+                        repository_owner=owner,
+                        repository_name=repo,
+                        repository_full_name=f"{owner}/{repo}",
+                        created_at=current_time,
+                        period_start=current_time.isoformat(),
+                        period_end=current_time.isoformat(),
+                        week_id=f"{current_time.year}-W{current_time.isocalendar()[1]}",
+                        chunk_type=ChunkType.REPOSITORY_INFO,
+                        file_path=readme_data.get("path", "README.md"),
+                        author="repository",
+                        chunk_size=len(current_chunk),
+                        chunk_index=chunk_index,
+                        total_chunks=0,  # Will be updated later
+                        has_code=any(
+                            keyword in current_chunk.lower()
+                            for keyword in ["```", "code", "function", "class", "import"]
+                        ),
+                        priority=5,
+                        tags=["readme", "documentation", f"repo:{owner}/{repo}"],
+                    ),
+                )
+                chunks.append(chunk)
+                chunk_index += 1
+
+                # Start new chunk with overlap
+                overlap_start = max(0, len(current_chunk) - overlap_size)
+                overlap_text = current_chunk[overlap_start:]
+                current_chunk = overlap_text + "\n\n" + paragraph
+                logger.debug(
+                    "     🔄 Started new chunk with overlap (size: %s)", len(current_chunk)
+                )
             else:
-                if current_chunk:
-                    # Create chunk
-                    chunk_id = f"{owner}_{repo}_readme_chunk_{chunk_index}"
-                    logger.info("   📦 Creating chunk %s: %s", chunk_index + 1, chunk_id)
-                    logger.info("     📏 Chunk size: %s characters", len(current_chunk))
-                    logger.info("     🔍 Has code: %s", any(keyword in current_chunk.lower() for keyword in ['```', 'code', 'function', 'class', 'import']))
-                    logger.info("     ⏰ Chunk timestamp for LLM: %s", current_time.isoformat())
-                    
-                    chunk = SemanticChunk(
-                        content=current_chunk.strip(),
-                        metadata=ChunkMetadata(
-                            chunk_id=chunk_id,
-                            repository_owner=owner,
-                            repository_name=repo,
-                            repository_full_name=f"{owner}/{repo}",
-                            created_at=current_time,
-                            period_start=current_time.isoformat(),
-                            period_end=current_time.isoformat(),
-                            week_id=f"{current_time.year}-W{current_time.isocalendar()[1]}",
-                            chunk_type=ChunkType.REPOSITORY_INFO,
-                            file_path=readme_data.get("path", "README.md"),
-                            author="repository",
-                            chunk_size=len(current_chunk),
-                            chunk_index=chunk_index,
-                            total_chunks=0,  # Will be updated later
-                            has_code=any(keyword in current_chunk.lower() for keyword in ['```', 'code', 'function', 'class', 'import']),
-                            priority=5,
-                            tags=["readme", "documentation", f"repo:{owner}/{repo}"]
-                        )
-                    )
-                    chunks.append(chunk)
-                    chunk_index += 1
-                    
-                    # Start new chunk with overlap
-                    overlap_start = max(0, len(current_chunk) - overlap_size)
-                    overlap_text = current_chunk[overlap_start:]
-                    current_chunk = overlap_text + '\n\n' + paragraph
-                    logger.debug("     🔄 Started new chunk with overlap (size: %s)", len(current_chunk))
-                else:
-                    current_chunk = paragraph
-                    logger.debug("     🆕 Started new chunk with paragraph")
-        
+                current_chunk = paragraph
+                logger.debug("     🆕 Started new chunk with paragraph")
+
         # Add the last chunk
         if current_chunk.strip():
             chunk_id = f"{owner}_{repo}_readme_chunk_{chunk_index}"
             logger.info("   📦 Creating final chunk %s: %s", chunk_index + 1, chunk_id)
             logger.info("     📏 Final chunk size: %s characters", len(current_chunk))
-            logger.info("     🔍 Has code: %s", any(keyword in current_chunk.lower() for keyword in ['```', 'code', 'function', 'class', 'import']))
+            logger.info(
+                "     🔍 Has code: %s",
+                any(
+                    keyword in current_chunk.lower()
+                    for keyword in ["```", "code", "function", "class", "import"]
+                ),
+            )
             logger.info("     ⏰ Final chunk timestamp for LLM: %s", current_time.isoformat())
-            
+
             chunk = SemanticChunk(
                 content=current_chunk.strip(),
                 metadata=ChunkMetadata(
@@ -837,10 +870,13 @@ async def process_repository_readme(
                     chunk_size=len(current_chunk),
                     chunk_index=chunk_index,
                     total_chunks=0,
-                    has_code=any(keyword in current_chunk.lower() for keyword in ['```', 'code', 'function', 'class', 'import']),
+                    has_code=any(
+                        keyword in current_chunk.lower()
+                        for keyword in ["```", "code", "function", "class", "import"]
+                    ),
                     priority=5,
-                    tags=["readme", "documentation", f"repo:{owner}/{repo}"]
-                )
+                    tags=["readme", "documentation", f"repo:{owner}/{repo}"],
+                ),
             )
             chunks.append(chunk)
             chunk_index += 1
@@ -849,7 +885,7 @@ async def process_repository_readme(
         total_chunks = len(chunks)
         logger.info("✅ Chunking completed:")
         logger.info("   📊 Total chunks created: %s", total_chunks)
-        
+
         for chunk in chunks:
             chunk.metadata.total_chunks = total_chunks
 
@@ -857,36 +893,49 @@ async def process_repository_readme(
         code_chunks = sum(1 for chunk in chunks if chunk.metadata.has_code)
         text_chunks = total_chunks - code_chunks
         avg_size = sum(len(chunk.content) for chunk in chunks) // total_chunks if chunks else 0
-        
+
         logger.info("   📈 Chunk analysis:")
         logger.info("     📝 Code chunks: %s", code_chunks)
         logger.info("     📄 Text chunks: %s", text_chunks)
         logger.info("     📏 Average chunk size: %s characters", avg_size)
-        logger.info("     🕐 All chunks use timestamp: %s (will be available to LLM)", current_time.isoformat())
+        logger.info(
+            "     🕐 All chunks use timestamp: %s (will be available to LLM)",
+            current_time.isoformat(),
+        )
+
+        store_result = {}
 
         if chunks:
             logger.info("🗄️ Storing chunks in vector database...")
             try:
                 weaviate_client = get_weaviate_client()
                 logger.info("✅ Weaviate client initialized successfully")
-                
+
                 logger.info("🔄 Starting vector storage process for %s chunks...", len(chunks))
                 store_result = weaviate_client.store_chunks(chunks)
-                
+
                 logger.info("📊 Vector storage results:")
                 logger.info("   ✅ Status: %s", store_result.get("status"))
                 logger.info("   📦 Total chunks processed: %s", store_result.get("total_chunks"))
                 logger.info("   ✅ Successfully stored: %s", store_result.get("stored_count"))
                 logger.info("   ❌ Failed to store: %s", store_result.get("failed_count"))
                 logger.info("   ⏰ Storage timestamp: %s", store_result.get("timestamp"))
-                
+
                 if store_result["status"] != "success":
-                    logger.error("❌ Vector storage failed: %s", store_result.get('error'))
-                    raise HTTPException(status_code=500, detail=f"Failed to store chunks: {store_result.get('error')}")
-                    
+                    logger.error("❌ Vector storage failed: %s", store_result.get("error"))
+                    raise HTTPException(
+                        status_code=500,
+                        detail=f"Failed to store chunks: {store_result.get('error')}",
+                    )
+
             except Exception as e:
-                logger.error("❌ Error storing README chunks in vector database for %s/%s: %s", owner, repo, e)
-                raise HTTPException(status_code=500, detail=f"Vector database error: {e}")
+                logger.error(
+                    "❌ Error storing README chunks in vector database for %s/%s: %s",
+                    owner,
+                    repo,
+                    e,
+                )
+                raise HTTPException(status_code=500, detail=f"Vector database error: {e}") from e
 
         # Create summary response
         logger.info("📋 Preparing response summary...")
@@ -897,14 +946,14 @@ async def process_repository_readme(
                 "name": repo,
                 "full_name": f"{owner}/{repo}",
                 "description": repository.description,
-                "html_url": repository.html_url
+                "html_url": repository.html_url,
             },
             "readme": {
                 "name": readme_data.get("name"),
                 "path": readme_data.get("path"),
                 "size": readme_data.get("size"),
                 "html_url": readme_data.get("html_url"),
-                "content_length": len(readme_content)
+                "content_length": len(readme_content),
             },
             "processing": {
                 "chunks_created": total_chunks,
@@ -916,23 +965,30 @@ async def process_repository_readme(
                     "created_at": current_time.isoformat(),
                     "period_start": current_time.isoformat(),
                     "period_end": current_time.isoformat(),
-                    "week_id": f"{current_time.year}-W{current_time.isocalendar()[1]}"
-                }
+                    "week_id": f"{current_time.year}-W{current_time.isocalendar()[1]}",
+                },
             },
             "vector_storage": store_result,
-            "message": f"README processed and stored as {total_chunks} chunks. This context is now available for all prompts related to {owner}/{repo}."
+            "message": (
+                f"README processed and stored as {total_chunks} chunks. "
+                f"This context is now available for all prompts related to {owner}/{repo}."
+            ),
         }
 
         logger.info("🎉 README processing completed successfully for %s/%s!", owner, repo)
         logger.info("📊 Final summary:")
-        logger.info("   📦 Chunks created and stored: %s/%s", store_result.get("stored_count", 0), total_chunks)
+        logger.info(
+            "   📦 Chunks created and stored: %s/%s",
+            store_result.get("stored_count", 0),
+            total_chunks,
+        )
         logger.info("   📝 Total content processed: %s characters", len(readme_content))
         logger.info("   🔍 Context now available for LLM queries about %s/%s", owner, repo)
         logger.info("   ⏰ LLM will receive these timestamps:")
         logger.info("     📅 Created: %s", current_time.isoformat())
         logger.info("     📅 Period: %s to %s", current_time.isoformat(), current_time.isoformat())
         logger.info("     📅 Week: %s", f"{current_time.year}-W{current_time.isocalendar()[1]}")
-        
+
         return response_data
 
     except HTTPException:

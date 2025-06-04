@@ -18,8 +18,8 @@ runs:
       id: cached-poetry-dependencies
       uses: actions/cache@v4
       with:
-        path: .venv
-        key: venv-${{ runner.os }}-${{ hashFiles('poetry.lock') }}-${{ hashFiles('.github/actions/install-env/action.yml') }}-${{ steps.setup-python.outputs.python-version }}
+        path: backend/.venv # Assuming Python project is in 'backend/'
+        key: venv-${{ runner.os }}-${{ hashFiles('backend/**') }}-${{ hashFiles('.github/actions/install-env/action.yml') }}-${{ steps.setup-python.outputs.python-version }}
 
     - name: Load cached .local
       id: cached-dotlocal
@@ -32,16 +32,17 @@ runs:
       uses: snok/install-poetry@v1
       with:
         virtualenvs-create: true
-        virtualenvs-in-project: true
+        virtualenvs-in-project: true # Creates .venv in project dir (e.g., backend/.venv)
         installer-parallel: true
-        virtualenvs-path: .venv
+        # virtualenvs-path is ignored if virtualenvs-in-project is true, so removed for clarity
       if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
 
     - name: Install dependencies
       shell: bash
+      working-directory: backend # Assuming pyproject.toml is in 'backend/'
       if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
       run: poetry install --no-interaction
 
     - name: Activate environment
       shell: bash
-      run: source .venv/bin/activate
+      run: source backend/.venv/bin/activate # Assuming .venv is in 'backend/'

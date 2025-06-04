@@ -7,16 +7,14 @@ from fastapi import (
     Depends,
     Request,
 )
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from starlette import status
 from openai import OpenAI
 
 from app.ai_summary.ai_summary_model import AISummary
 from app.ai_summary.ai_summary_repository import AISummaryRepository
 from app.auth.authenticate import authenticate
-from app.utils.base import generate_ai_summary
-from app.data.weaviate_client import get_weaviate_client
 from app.data.json_chunker import chunk_github_json
+from app.data.weaviate_client import get_weaviate_client
+from app.utils.base import generate_ai_summary
 from settings import settings
 
 router = APIRouter(
@@ -498,18 +496,16 @@ async def generate_rag_enhanced_summary(
             ]
         )
 
-        enhanced_prompt = f"""You are analyzing GitHub development activity with access to relevant context from a vector database.
-
-**QUERY:** {query}
-
-**RELEVANT CONTEXT FROM VECTOR DATABASE:**
-{rag_context}
-
-Based on this context and your analysis, provide a comprehensive response that:
-1. Directly addresses the query
-2. References specific information from the retrieved context
-3. Highlights any patterns or trends visible in the data
-"""
+        enhanced_prompt = (
+            f"You are analyzing GitHub development activity with access to relevant "
+            f"context from a vector database.\n\n"
+            f"**QUERY:** {query}\n\n"
+            f"**RELEVANT CONTEXT FROM VECTOR DATABASE:**\n{rag_context}\n\n"
+            f"Based on this context and your analysis, provide a comprehensive response that:\n"
+            f"1. Directly addresses the query\n"
+            f"2. References specific information from the retrieved context\n"
+            f"3. Highlights any patterns or trends visible in the data"
+        )
 
         # Generate AI response using OpenAI
         client = OpenAI(api_key=settings.openai_api_key)
@@ -532,13 +528,15 @@ Based on this context and your analysis, provide a comprehensive response that:
                 "retrieved_chunks": retrieved_chunks,
             },
             "model": "gpt-4",
-            "token_usage": {
+            "timestamp": datetime.now(UTC).isoformat(),
+        }
+
+        if response.usage:
+            result["token_usage"] = {
                 "prompt_tokens": response.usage.prompt_tokens,
                 "completion_tokens": response.usage.completion_tokens,
                 "total_tokens": response.usage.total_tokens,
-            },
-            "timestamp": datetime.now(UTC).isoformat(),
-        }
+            }
 
         if new_chunks_stored:
             result["new_data_processed"] = new_chunks_stored

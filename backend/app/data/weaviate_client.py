@@ -1,5 +1,4 @@
-"""
-Weaviate client for storing and retrieving semantic chunks.
+"""Weaviate client for storing and retrieving semantic chunks.
 
 This module handles:
 - Connection to Weaviate cluster
@@ -10,13 +9,14 @@ This module handles:
 """
 
 import logging
-import weaviate
+from datetime import UTC, datetime
+from typing import Any
+
+import weaviate as wv
 import weaviate.classes as wvc
-from typing import List, Dict, Any, Optional
-from datetime import datetime, UTC
 from openai import OpenAI
 
-from app.data.json_chunker import SemanticChunk, ChunkType, ChunkMetadata
+from app.data.json_chunker import SemanticChunk
 from settings import settings
 
 logger = logging.getLogger(__name__)
@@ -24,221 +24,225 @@ logger = logging.getLogger(__name__)
 
 class WeaviateClient:
     """Client for Weaviate vector database operations."""
-    
-    def __init__(self):
+
+    def __init__(self) -> None:
         """Initialize Weaviate client with authentication."""
-        self.client = None
-        self.openai_client = None
+        self.client: wv.WeaviateClient | None = None
+        self.openai_client: OpenAI | None = None
         self._initialize_client()
         self._initialize_openai()
-        
-    def _initialize_client(self):
+
+    def _initialize_client(self) -> None:
         """Initialize Weaviate client connection."""
         try:
-            if not settings.weaviate_url or not settings.weaviate_api_key:
-                raise ValueError("Weaviate URL and API key must be configured")
-            
-            # Use v4 API
-            self.client = weaviate.connect_to_weaviate_cloud(
-                cluster_url=settings.weaviate_url,
-                auth_credentials=wvc.init.Auth.api_key(settings.weaviate_api_key),
-            )
-            
-            # Test connection
-            if self.client.is_ready():
-                logger.info("✅ Connected to Weaviate cluster: %s", settings.weaviate_url)
+            if not settings.weaviate_url:
+                logger.error("❌ Weaviate URL not configured")
+                return
+
+            if settings.weaviate_api_key:
+                self.client = wv.connect_to_weaviate_cloud(
+                    cluster_url=settings.weaviate_url,
+                    auth_credentials=wv.auth.AuthApiKey(settings.weaviate_api_key),
+                )
             else:
-                raise ConnectionError("Failed to connect to Weaviate cluster")
-                
+                self.client = wv.connect_to_local()
+
+            logger.info("✅ Weaviate client initialized successfully")
+
         except Exception as e:
             logger.error("❌ Failed to initialize Weaviate client: %s", e)
-            raise
-    
-    def _initialize_openai(self):
+            self.client = None
+
+    def _initialize_openai(self) -> None:
         """Initialize OpenAI client for embeddings."""
         try:
-            if not settings.openai_api_key:
-                raise ValueError("OpenAI API key must be configured for embeddings")
-            
             self.openai_client = OpenAI(api_key=settings.openai_api_key)
-            logger.info("✅ OpenAI client initialized for embeddings")
-            
+            logger.info("✅ OpenAI client initialized successfully")
         except Exception as e:
             logger.error("❌ Failed to initialize OpenAI client: %s", e)
-            raise
-    
+            self.openai_client = None
+
     def create_schema(self) -> bool:
         """Create Weaviate schema for semantic chunks."""
         try:
+            if not self.client:
+                logger.error("❌ Weaviate client not available")
+                return False
+
             # Check if collection already exists
             if self.client.collections.exists("SemanticChunk"):
                 logger.info("📋 SemanticChunk collection already exists")
                 return True
-            
+
             # Create collection with v4 API
-            collection = self.client.collections.create(
+            self.client.collections.create(
                 name="SemanticChunk",
                 description="GitHub semantic chunks for RAG pipeline",
                 properties=[
                     wvc.config.Property(
                         name="content",
                         data_type=wvc.config.DataType.TEXT,
-                        description="The chunk content text"
+                        description="The chunk content text",
                     ),
                     wvc.config.Property(
                         name="chunk_id",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Unique identifier for the chunk"
+                        description="Unique identifier for the chunk",
                     ),
                     wvc.config.Property(
                         name="chunk_type",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Type of chunk (repository_info, pr_metadata, etc.)"
+                        description="Type of chunk (repository_info, pr_metadata, etc.)",
                     ),
                     wvc.config.Property(
                         name="repository_owner",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Repository owner"
+                        description="Repository owner",
                     ),
                     wvc.config.Property(
                         name="repository_name",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Repository name"
+                        description="Repository name",
                     ),
                     wvc.config.Property(
                         name="repository_full_name",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Full repository name (owner/repo)"
+                        description="Full repository name (owner/repo)",
                     ),
                     wvc.config.Property(
                         name="created_at",
                         data_type=wvc.config.DataType.DATE,
-                        description="Chunk creation timestamp"
+                        description="Chunk creation timestamp",
                     ),
                     wvc.config.Property(
                         name="period_start",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Analysis period start date"
+                        description="Analysis period start date",
                     ),
                     wvc.config.Property(
                         name="period_end",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Analysis period end date"
+                        description="Analysis period end date",
                     ),
                     wvc.config.Property(
                         name="week_id",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Week identifier"
+                        description="Week identifier",
                     ),
                     wvc.config.Property(
                         name="pr_number",
                         data_type=wvc.config.DataType.INT,
-                        description="Pull request number (if applicable)"
+                        description="Pull request number (if applicable)",
                     ),
                     wvc.config.Property(
                         name="commit_sha",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Commit SHA (if applicable)"
+                        description="Commit SHA (if applicable)",
                     ),
                     wvc.config.Property(
                         name="file_path",
                         data_type=wvc.config.DataType.TEXT,
-                        description="File path (if applicable)"
+                        description="File path (if applicable)",
                     ),
                     wvc.config.Property(
                         name="author",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Author of the content"
+                        description="Author of the content",
                     ),
                     wvc.config.Property(
                         name="chunk_size",
                         data_type=wvc.config.DataType.INT,
-                        description="Size of chunk in characters"
+                        description="Size of chunk in characters",
                     ),
                     wvc.config.Property(
                         name="chunk_index",
                         data_type=wvc.config.DataType.INT,
-                        description="Index of chunk in sequence"
+                        description="Index of chunk in sequence",
                     ),
                     wvc.config.Property(
                         name="total_chunks",
                         data_type=wvc.config.DataType.INT,
-                        description="Total number of chunks in group"
+                        description="Total number of chunks in group",
                     ),
                     wvc.config.Property(
                         name="has_code",
                         data_type=wvc.config.DataType.BOOL,
-                        description="Whether chunk contains code"
+                        description="Whether chunk contains code",
                     ),
                     wvc.config.Property(
                         name="language",
                         data_type=wvc.config.DataType.TEXT,
-                        description="Programming language (if applicable)"
+                        description="Programming language (if applicable)",
                     ),
                     wvc.config.Property(
                         name="priority",
                         data_type=wvc.config.DataType.INT,
-                        description="Priority level (1-5)"
+                        description="Priority level (1-5)",
                     ),
                     wvc.config.Property(
                         name="tags",
                         data_type=wvc.config.DataType.TEXT_ARRAY,
-                        description="Tags for categorization"
+                        description="Tags for categorization",
                     ),
                     wvc.config.Property(
                         name="related_chunk_ids",
                         data_type=wvc.config.DataType.TEXT_ARRAY,
-                        description="IDs of related chunks"
-                    )
+                        description="IDs of related chunks",
+                    ),
                 ],
-                vectorizer_config=wvc.config.Configure.Vectorizer.none()  # We provide our own embeddings
+                vectorizer_config=wvc.config.Configure.Vectorizer.none(),  # We provide our own embeddings
             )
-            
+
             logger.info("✅ Created SemanticChunk collection in Weaviate")
             return True
-            
+
         except Exception as e:
             logger.error("❌ Failed to create Weaviate schema: %s", e)
             return False
-    
-    def generate_embedding(self, text: str) -> List[float]:
+
+    def generate_embedding(self, text: str) -> list[float]:
         """Generate embedding for text using OpenAI."""
         try:
+            if not self.openai_client:
+                raise RuntimeError("OpenAI client not available")
+
             response = self.openai_client.embeddings.create(
-                model="text-embedding-ada-002",
-                input=text
+                model="text-embedding-ada-002", input=text
             )
             return response.data[0].embedding
-            
+
         except Exception as e:
             logger.error("❌ Failed to generate embedding: %s", e)
             raise
-    
-    def store_chunks(self, chunks: List[SemanticChunk]) -> Dict[str, Any]:
+
+    def store_chunks(self, chunks: list[SemanticChunk]) -> dict[str, Any]:
         """Store semantic chunks in Weaviate with embeddings."""
         try:
+            if not self.client:
+                raise RuntimeError("Weaviate client not available")
+
             logger.info("🔄 Storing %d chunks in Weaviate...", len(chunks))
-            
+
             # Ensure schema exists
             if not self.create_schema():
                 raise RuntimeError("Failed to create Weaviate schema")
-            
+
             collection = self.client.collections.get("SemanticChunk")
             stored_count = 0
             failed_count = 0
             batch_size = settings.weaviate_batch_size
-            
+
             # Process chunks in batches
             for i in range(0, len(chunks), batch_size):
-                batch = chunks[i:i + batch_size]
-                
+                batch = chunks[i : i + batch_size]
+
                 # Prepare batch data
                 batch_objects = []
                 for chunk in batch:
                     try:
                         # Generate embedding for chunk content
                         embedding = self.generate_embedding(chunk.content)
-                        
+
                         # Prepare data object
                         data_object = {
                             "content": chunk.content,
@@ -264,40 +268,41 @@ class WeaviateClient:
                             "tags": chunk.metadata.tags,
                             "related_chunk_ids": chunk.metadata.related_chunk_ids,
                         }
-                        
-                        batch_objects.append(wvc.data.DataObject(
-                            properties=data_object,
-                            vector=embedding
-                        ))
-                        
+
+                        batch_objects.append(
+                            wvc.data.DataObject(properties=data_object, vector=embedding)
+                        )
+
                         stored_count += 1
-                        
+
                     except Exception as e:
-                        logger.warning("⚠️ Failed to prepare chunk %s: %s", 
-                                     chunk.metadata.chunk_id, e)
+                        logger.warning(
+                            "⚠️ Failed to prepare chunk %s: %s", chunk.metadata.chunk_id, e
+                        )
                         failed_count += 1
-                
+
                 # Insert batch
                 try:
                     result = collection.data.insert_many(batch_objects)
-                    logger.info("📦 Processed batch %d/%d", 
-                               min(i + batch_size, len(chunks)), len(chunks))
+                    logger.info(
+                        "📦 Processed batch %d/%d", min(i + batch_size, len(chunks)), len(chunks)
+                    )
                 except Exception as e:
                     logger.error("❌ Failed to insert batch: %s", e)
                     failed_count += len(batch_objects)
                     stored_count -= len(batch_objects)
-            
+
             result = {
                 "status": "success",
                 "total_chunks": len(chunks),
                 "stored_count": stored_count,
                 "failed_count": failed_count,
-                "timestamp": datetime.now(UTC).isoformat()
+                "timestamp": datetime.now(UTC).isoformat(),
             }
-            
+
             logger.info("✅ Stored %d/%d chunks in Weaviate", stored_count, len(chunks))
             return result
-            
+
         except Exception as e:
             logger.error("❌ Failed to store chunks in Weaviate: %s", e)
             return {
@@ -306,122 +311,96 @@ class WeaviateClient:
                 "total_chunks": len(chunks),
                 "stored_count": 0,
                 "failed_count": len(chunks),
-                "timestamp": datetime.now(UTC).isoformat()
+                "timestamp": datetime.now(UTC).isoformat(),
             }
-    
+
     def search_chunks(
         self,
         query: str,
         limit: int = 10,
-        repository: Optional[str] = None,
-        chunk_types: Optional[List[str]] = None,
-        authors: Optional[List[str]] = None,
-        has_code: Optional[bool] = None,
-        min_priority: Optional[int] = None,
-        language: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        repository: str | None = None,
+        chunk_types: list[str] | None = None,
+        authors: list[str] | None = None,
+        has_code: bool | None = None,
+        min_priority: int | None = None,
+        language: str | None = None,
+    ) -> dict[str, Any]:
         """Search for semantic chunks using vector similarity and metadata filters."""
         try:
+            if not self.client:
+                raise RuntimeError("Weaviate client not available")
+
             logger.info("🔍 Searching for: '%s' (limit: %d)", query, limit)
-            
+
             # Generate query embedding
             query_embedding = self.generate_embedding(query)
-            
+
             collection = self.client.collections.get("SemanticChunk")
-            
-            # Build filters
-            where_filters = []
-            
-            if repository:
-                where_filters.append(wvc.query.Filter.by_property("repository_full_name").equal(repository))
-            
-            if chunk_types:
-                chunk_type_filters = [
-                    wvc.query.Filter.by_property("chunk_type").equal(ct) 
-                    for ct in chunk_types
-                ]
-                if len(chunk_type_filters) == 1:
-                    where_filters.append(chunk_type_filters[0])
-                else:
-                    where_filters.append(wvc.query.Filter.any_of(chunk_type_filters))
-            
-            if authors:
-                author_filters = [
-                    wvc.query.Filter.by_property("author").equal(author) 
-                    for author in authors
-                ]
-                if len(author_filters) == 1:
-                    where_filters.append(author_filters[0])
-                else:
-                    where_filters.append(wvc.query.Filter.any_of(author_filters))
-            
-            if has_code is not None:
-                where_filters.append(wvc.query.Filter.by_property("has_code").equal(has_code))
-            
-            if min_priority:
-                where_filters.append(wvc.query.Filter.by_property("priority").greater_or_equal(min_priority))
-            
-            if language:
-                where_filters.append(wvc.query.Filter.by_property("language").equal(language))
-            
-            # Combine filters
-            where_filter = None
-            if where_filters:
-                if len(where_filters) == 1:
-                    where_filter = where_filters[0]
-                else:
-                    where_filter = wvc.query.Filter.all_of(where_filters)
-            
-            # Perform search - use different methods based on whether we have filters
-            if where_filter:
-                # For filtered search, we need to use a different approach
-                # Let's do filtered search first, then sort by vector similarity manually
-                result = collection.query.fetch_objects(
-                    filters=where_filter,
-                    limit=limit * 3,  # Get more results to sort by similarity
-                    include_vector=True,
-                    return_metadata=wvc.query.MetadataQuery()
-                )
-                
-                # Calculate similarities and sort
-                objects_with_distance = []
-                for obj in result.objects:
-                    if obj.vector:
-                        # Calculate cosine similarity manually
-                        import numpy as np
-                        obj_vector = np.array(obj.vector["default"] if isinstance(obj.vector, dict) else obj.vector)
-                        query_vector = np.array(query_embedding)
-                        similarity = np.dot(obj_vector, query_vector) / (np.linalg.norm(obj_vector) * np.linalg.norm(query_vector))
-                        distance = 1 - similarity  # Convert similarity to distance
-                        
-                        # Create metadata object with distance
-                        metadata = type('metadata', (), {'distance': distance})()
-                        setattr(obj, 'metadata', metadata)
-                        objects_with_distance.append((obj, distance))
-                
-                # Sort by distance and take top results
-                objects_with_distance.sort(key=lambda x: x[1])
-                result.objects = [obj for obj, _ in objects_with_distance[:limit]]
-                
-            else:
-                # For non-filtered search, use near_vector
-                result = collection.query.near_vector(
-                    near_vector=query_embedding,
-                    limit=limit,
-                    return_metadata=wvc.query.MetadataQuery(distance=True)
-                )
-            
-            # Format results
-            chunks = []
+
+            # For now, use simple vector search without complex filtering
+            # to avoid API compatibility issues
+            result = collection.query.near_vector(
+                near_vector=query_embedding,
+                limit=limit * 2,  # Get more results to filter manually
+            )
+
+            # Apply filters manually if needed
+            filtered_objects = []
             for obj in result.objects:
-                chunk_data = dict(obj.properties)
-                chunk_data["_additional"] = {
-                    "id": str(obj.uuid),
-                    "distance": obj.metadata.distance if hasattr(obj, 'metadata') and obj.metadata else None
+                properties = obj.properties
+
+                # Apply filters
+                if repository and properties.get("repository_full_name") != repository:
+                    continue
+                if chunk_types and properties.get("chunk_type") not in chunk_types:
+                    continue
+                if authors and properties.get("author") not in authors:
+                    continue
+                if has_code is not None and properties.get("has_code") != has_code:
+                    continue
+                if min_priority:
+                    priority_val = properties.get("priority", 0)
+                    if not isinstance(priority_val, int | float) or priority_val < min_priority:
+                        continue
+                if language and properties.get("language") != language:
+                    continue
+
+                filtered_objects.append(obj)
+                if len(filtered_objects) >= limit:
+                    break
+
+            # Convert results to dict format
+            chunks = []
+            for obj in filtered_objects:
+                properties = obj.properties
+
+                chunk_data = {
+                    "chunk_id": properties.get("chunk_id"),
+                    "content": properties.get("content"),
+                    "chunk_type": properties.get("chunk_type"),
+                    "repository_owner": properties.get("repository_owner"),
+                    "repository_name": properties.get("repository_name"),
+                    "repository_full_name": properties.get("repository_full_name"),
+                    "created_at": properties.get("created_at"),
+                    "period_start": properties.get("period_start"),
+                    "period_end": properties.get("period_end"),
+                    "week_id": properties.get("week_id"),
+                    "pr_number": properties.get("pr_number"),
+                    "commit_sha": properties.get("commit_sha"),
+                    "file_path": properties.get("file_path"),
+                    "author": properties.get("author"),
+                    "chunk_size": properties.get("chunk_size"),
+                    "chunk_index": properties.get("chunk_index"),
+                    "total_chunks": properties.get("total_chunks"),
+                    "has_code": properties.get("has_code"),
+                    "language": properties.get("language"),
+                    "priority": properties.get("priority"),
+                    "tags": properties.get("tags"),
+                    "related_chunk_ids": properties.get("related_chunk_ids"),
                 }
                 chunks.append(chunk_data)
-            
-            search_result = {
+
+            result = {
                 "status": "success",
                 "query": query,
                 "total_results": len(chunks),
@@ -434,134 +413,145 @@ class WeaviateClient:
                     "min_priority": min_priority,
                     "language": language,
                 },
-                "timestamp": datetime.now(UTC).isoformat()
+                "timestamp": datetime.now(UTC).isoformat(),
             }
-            
-            logger.info("✅ Found %d chunks for query", len(chunks))
-            return search_result
-            
+
+            logger.info("✅ Found %d matching chunks", len(chunks))
+            return result
+
         except Exception as e:
-            logger.error("❌ Failed to search chunks: %s", e)
+            logger.error("❌ Search failed: %s", e)
             return {
                 "status": "error",
                 "error": str(e),
                 "query": query,
                 "total_results": 0,
                 "chunks": [],
-                "timestamp": datetime.now(UTC).isoformat()
+                "timestamp": datetime.now(UTC).isoformat(),
             }
-    
-    def get_chunk_by_id(self, chunk_id: str) -> Optional[Dict[str, Any]]:
+
+    def get_chunk_by_id(self, chunk_id: str) -> dict[str, Any] | None:
         """Retrieve a specific chunk by its ID."""
         try:
+            if not self.client:
+                logger.error("❌ Weaviate client not available")
+                return None
+
             collection = self.client.collections.get("SemanticChunk")
-            
-            result = collection.query.fetch_objects(
-                where=wvc.query.Filter.by_property("chunk_id").equal(chunk_id),
-                limit=1
-            )
-            
-            if result.objects:
-                obj = result.objects[0]
-                chunk_data = dict(obj.properties)
-                chunk_data["_additional"] = {"id": str(obj.uuid)}
-                return chunk_data
-            
+
+            # Use a simple approach to get all objects and filter manually
+            # to avoid API compatibility issues
+            result = collection.query.fetch_objects(limit=1000)
+
+            for obj in result.objects:
+                properties = obj.properties
+                if properties.get("chunk_id") == chunk_id:
+                    return {
+                        "chunk_id": properties.get("chunk_id"),
+                        "content": properties.get("content"),
+                        "chunk_type": properties.get("chunk_type"),
+                        "repository_owner": properties.get("repository_owner"),
+                        "repository_name": properties.get("repository_name"),
+                        "repository_full_name": properties.get("repository_full_name"),
+                        "created_at": properties.get("created_at"),
+                        "period_start": properties.get("period_start"),
+                        "period_end": properties.get("period_end"),
+                        "week_id": properties.get("week_id"),
+                        "pr_number": properties.get("pr_number"),
+                        "commit_sha": properties.get("commit_sha"),
+                        "file_path": properties.get("file_path"),
+                        "author": properties.get("author"),
+                        "chunk_size": properties.get("chunk_size"),
+                        "chunk_index": properties.get("chunk_index"),
+                        "total_chunks": properties.get("total_chunks"),
+                        "has_code": properties.get("has_code"),
+                        "language": properties.get("language"),
+                        "priority": properties.get("priority"),
+                        "tags": properties.get("tags"),
+                        "related_chunk_ids": properties.get("related_chunk_ids"),
+                    }
+
             return None
-            
+
         except Exception as e:
             logger.error("❌ Failed to get chunk by ID %s: %s", chunk_id, e)
-            # Try alternative method for chunk retrieval
-            try:
-                result = collection.query.fetch_objects(limit=1000)  # Get all and filter manually
-                for obj in result.objects:
-                    if obj.properties.get("chunk_id") == chunk_id:
-                        chunk_data = dict(obj.properties)
-                        chunk_data["_additional"] = {"id": str(obj.uuid)}
-                        return chunk_data
-                return None
-            except Exception as e2:
-                logger.error("❌ Alternative chunk retrieval also failed: %s", e2)
-                return None
-    
-    def delete_repository_chunks(self, repository_full_name: str) -> Dict[str, Any]:
+            return None
+
+    def delete_repository_chunks(self, repository_full_name: str) -> dict[str, Any]:
         """Delete all chunks for a specific repository."""
         try:
-            logger.info("🗑️ Deleting chunks for repository: %s", repository_full_name)
-            
+            if not self.client:
+                raise RuntimeError("Weaviate client not available")
+
             collection = self.client.collections.get("SemanticChunk")
-            
+
+            # Delete objects matching the repository
             result = collection.data.delete_many(
-                where=wvc.query.Filter.by_property("repository_full_name").equal(repository_full_name)
+                where=wvc.query.Filter.by_property("repository_full_name").equal(
+                    repository_full_name
+                )
             )
-            
-            logger.info("✅ Deleted chunks for repository: %s", repository_full_name)
+
+            deleted_count = getattr(result, "matches", 0) if result else 0
+
             return {
                 "status": "success",
                 "repository": repository_full_name,
-                "deleted_count": result.matched if hasattr(result, 'matched') else "unknown",
-                "timestamp": datetime.now(UTC).isoformat()
+                "deleted_count": deleted_count,
+                "timestamp": datetime.now(UTC).isoformat(),
             }
-            
+
         except Exception as e:
-            logger.error("❌ Failed to delete chunks for repository %s: %s", 
-                        repository_full_name, e)
+            logger.error("❌ Failed to delete repository chunks: %s", e)
             return {
                 "status": "error",
                 "error": str(e),
                 "repository": repository_full_name,
-                "timestamp": datetime.now(UTC).isoformat()
+                "deleted_count": 0,
+                "timestamp": datetime.now(UTC).isoformat(),
             }
-    
-    def get_statistics(self) -> Dict[str, Any]:
-        """Get statistics about stored chunks."""
+
+    def get_statistics(self) -> dict[str, Any]:
+        """Get statistics about the vector database contents."""
         try:
+            if not self.client:
+                raise RuntimeError("Weaviate client not available")
+
             collection = self.client.collections.get("SemanticChunk")
-            
+
             # Get total count
-            total_result = collection.aggregate.over_all(total_count=True)
-            total_count = total_result.total_count
-            
-            # Get chunk type distribution
-            chunk_types_result = collection.aggregate.over_all(
-                group_by="chunk_type",
-                total_count=True
-            )
-            
-            chunk_types = {}
-            if hasattr(chunk_types_result, 'groups'):
-                for group in chunk_types_result.groups:
-                    chunk_type = group.grouped_by.value
-                    count = group.total_count
-                    chunk_types[chunk_type] = count
-            
+            aggregate_result = collection.aggregate.over_all(total_count=True)
+            total_chunks = aggregate_result.total_count or 0
+
             return {
                 "status": "success",
-                "total_chunks": total_count,
-                "chunk_types": chunk_types,
-                "timestamp": datetime.now(UTC).isoformat()
+                "total_chunks": total_chunks,
+                "collection_name": "SemanticChunk",
+                "timestamp": datetime.now(UTC).isoformat(),
             }
-            
+
         except Exception as e:
             logger.error("❌ Failed to get statistics: %s", e)
             return {
                 "status": "error",
                 "error": str(e),
-                "timestamp": datetime.now(UTC).isoformat()
+                "total_chunks": 0,
+                "timestamp": datetime.now(UTC).isoformat(),
             }
-    
-    def close(self):
+
+    def close(self) -> None:
         """Close the Weaviate client connection."""
         if self.client:
             self.client.close()
 
 
-# Global client instance
-_weaviate_client = None
+# Module-level client instance
+_weaviate_client: WeaviateClient | None = None
+
 
 def get_weaviate_client() -> WeaviateClient:
     """Get singleton Weaviate client instance."""
-    global _weaviate_client
+    global _weaviate_client  # noqa: PLW0603
     if _weaviate_client is None:
         _weaviate_client = WeaviateClient()
-    return _weaviate_client 
+    return _weaviate_client

@@ -1,9 +1,9 @@
+import base64
+import binascii
 import logging
 import time
 from pathlib import Path
 from typing import Self
-import base64
-import binascii
 
 import jwt
 import requests
@@ -421,45 +421,44 @@ class GithubAppConnection(BaseModel):
             logger.error(error_msg)
             raise ValueError(error_msg) from e
 
-    def get_repository_readme(self, owner: str, repo: str) -> dict:
+    def get_repository_readme(self, owner: str, repo: str) -> dict[str, str]:
         """Get the README file content for a repository."""
-        try:
-            response = self._get_session().get(
-                f"https://api.github.com/repos/{owner}/{repo}/readme",
-                timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
-            )
-            
-            response.raise_for_status()
-            readme_data = response.json()
-            
-            # Safely decode the base64 content
-            content_b64 = readme_data.get("content", "")
-            if not content_b64:
-                logger.warning("README file has no content for %s/%s", owner, repo)
-                content = ""
-            else:
-                try:
-                    # Remove any whitespace/newlines that GitHub adds to base64 content
-                    content_b64_clean = content_b64.replace('\n', '').replace('\r', '').replace(' ', '')
-                    content = base64.b64decode(content_b64_clean).decode('utf-8')
-                except (binascii.Error, UnicodeDecodeError) as decode_error:
-                    logger.error("Failed to decode README content for %s/%s: %s", owner, repo, decode_error)
-                    raise ValueError(f"Failed to decode README content: {decode_error}") from decode_error
-            
-            return {
-                "name": readme_data.get("name", ""),
-                "path": readme_data.get("path", ""),
-                "sha": readme_data.get("sha", ""),
-                "size": readme_data.get("size", 0),
-                "url": readme_data.get("url", ""),
-                "html_url": readme_data.get("html_url", ""),
-                "git_url": readme_data.get("git_url", ""),
-                "download_url": readme_data.get("download_url", ""),
-                "type": readme_data.get("type", ""),
-                "content": content,
-                "encoding": readme_data.get("encoding", ""),
-            }
-            
-        except requests.RequestException as e:
-            error_msg = f"Error getting repository README: {e!s}"
-            logger.warning(error_msg)
+        response = self._get_session().get(
+            f"https://api.github.com/repos/{owner}/{repo}/readme",
+            timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
+        )
+
+        response.raise_for_status()
+        readme_data = response.json()
+
+        # Safely decode the base64 content
+        content_b64 = readme_data.get("content", "")
+        if not content_b64:
+            logger.warning("README file has no content for %s/%s", owner, repo)
+            content = ""
+        else:
+            try:
+                # Remove any whitespace/newlines that GitHub adds to base64 content
+                content_b64_clean = content_b64.replace("\n", "").replace("\r", "").replace(" ", "")
+                content = base64.b64decode(content_b64_clean).decode("utf-8")
+            except (binascii.Error, UnicodeDecodeError) as decode_error:
+                logger.error(
+                    "Failed to decode README content for %s/%s: %s", owner, repo, decode_error
+                )
+                raise ValueError(
+                    f"Failed to decode README content: {decode_error}"
+                ) from decode_error
+
+        return {
+            "name": readme_data.get("name", ""),
+            "path": readme_data.get("path", ""),
+            "sha": readme_data.get("sha", ""),
+            "size": readme_data.get("size", 0),
+            "url": readme_data.get("url", ""),
+            "html_url": readme_data.get("html_url", ""),
+            "git_url": readme_data.get("git_url", ""),
+            "download_url": readme_data.get("download_url", ""),
+            "type": readme_data.get("type", ""),
+            "content": content,
+            "encoding": readme_data.get("encoding", ""),
+        }

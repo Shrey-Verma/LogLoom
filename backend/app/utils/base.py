@@ -1,10 +1,11 @@
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from openai import OpenAI
 
 # Import the new chunking functionality
 from app.data.json_chunker import (
+    MAX_CHUNK_DISPLAY,
     ChunkMetadata,
     ChunkType,
     SemanticChunk,
@@ -12,9 +13,10 @@ from app.data.json_chunker import (
     export_chunks_for_embedding,
     filter_chunks,
 )
-from settings import settings
+
 # Import Weaviate client for RAG
 from app.data.weaviate_client import get_weaviate_client
+from settings import settings
 
 
 def flatten_json(data: dict[str, Any], parent_key: str = "", sep: str = ".") -> dict[str, Any]:
@@ -149,56 +151,56 @@ def generate_rag_enhanced_summary(
     github_data: dict[str, Any] | None = None,
     search_limit: int = 5,
     chunk_filters: dict[str, Any] | None = None,
-    store_new_data: bool = True
+    *,
+    store_new_data: bool = True,
 ) -> dict[str, Any]:
     """Generate AI summary enhanced with RAG retrieval from vector database.
-    
+
     This function:
     1. Optionally processes and stores new GitHub data
     2. Searches vector database for relevant chunks based on query
     3. Uses retrieved chunks as context for AI summary generation
-    
+
     Args:
         query: Search query to find relevant context
         github_data: Optional new GitHub data to process and store
         search_limit: Number of chunks to retrieve from vector DB
         chunk_filters: Optional filters for chunk search
         store_new_data: Whether to store new data in vector DB
-        
+
     Returns:
         Dictionary containing AI summary and metadata
+
     """
     try:
         weaviate_client = get_weaviate_client()
-        
+
         # If new GitHub data provided, process and optionally store it
         new_chunks_stored = None
         if github_data:
             # Chunk the new data
             new_chunks = chunk_github_json(github_data)
-            
+
             if store_new_data and new_chunks:
                 store_result = weaviate_client.store_chunks(new_chunks)
                 new_chunks_stored = store_result
                 print(f"🔄 STORED: {store_result.get('stored_count', 0)} new chunks in vector DB")
-        
+
         # Search for relevant chunks
         search_filters = chunk_filters or {}
         search_result = weaviate_client.search_chunks(
-            query=query,
-            limit=search_limit,
-            **search_filters
+            query=query, limit=search_limit, **search_filters
         )
-        
+
         if search_result["status"] != "success":
             raise RuntimeError(f"Vector search failed: {search_result.get('error')}")
-        
+
         retrieved_chunks = search_result["chunks"]
         print(f"🔍 RETRIEVED: {len(retrieved_chunks)} relevant chunks from vector DB")
-        
+
         # Create enhanced prompt with retrieved context
         prompt = _create_rag_prompt(query, retrieved_chunks, github_data)
-        
+
         # Generate AI response using OpenAI
         client = OpenAI(api_key=settings.openai_api_key)
         response = client.chat.completions.create(
@@ -207,9 +209,9 @@ def generate_rag_enhanced_summary(
             max_tokens=1500,
             temperature=0.7,
         )
-        
+
         ai_response = response.choices[0].message.content
-        
+
         result = {
             "status": "success",
             "query": query,
@@ -220,34 +222,37 @@ def generate_rag_enhanced_summary(
                 "search_filters": search_filters,
                 "retrieved_chunks": retrieved_chunks,
             },
-            "token_usage": {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "processing_method": "rag_enhanced",
+        }
+
+        if response.usage:
+            result["token_usage"] = {
                 "prompt_tokens": response.usage.prompt_tokens,
                 "completion_tokens": response.usage.completion_tokens,
                 "total_tokens": response.usage.total_tokens,
-            },
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "processing_method": "rag_enhanced",
-        }
-        
+            }
+
         if new_chunks_stored:
             result["new_data_processed"] = new_chunks_stored
-        
+
         return result
-        
+
     except Exception as e:
         return {
             "status": "error",
             "error": str(e),
             "query": query,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "processing_method": "rag_enhanced",
         }
 
 
 def generate_ai_summary(
     data: dict[str, Any] | None = None,
-    use_chunking: bool = True,
     chunk_filters: dict[str, Any] | None = None,
+    *,
+    use_chunking: bool = True,
 ) -> dict[str, Any]:
     """Generate an AI summary response with enhanced PR analysis.
 
@@ -329,7 +334,8 @@ def generate_ai_summary(
         if data:
             flattened_data = flatten_json(data)
             print(
-                f"🔄 JSON FLATTENING: Original structure has {len(str(data))} chars, flattened to {len(flattened_data)} keys"
+                f"🔄 JSON FLATTENING: Original structure has {len(str(data))} chars, "
+                f"flattened to {len(flattened_data)} keys"
             )
             print(
                 f"📊 FLATTENED KEYS SAMPLE: {list(flattened_data.keys())[:10]}..."
@@ -410,59 +416,29 @@ def _apply_chunk_filters(
     )
 
 
-def _create_rag_prompt(query: str, retrieved_chunks: list[dict], github_data: dict[str, Any] | None = None) -> str:
+def _create_rag_prompt(
+    query: str, retrieved_chunks: list[dict], github_data: dict[str, Any] | None = None
+) -> str:
     """Create a RAG-enhanced prompt using retrieved chunks from vector database."""
-    
     # Format retrieved context
-    rag_context = "\n\n".join([
-        f"**{chunk['chunk_type'].upper()}** (Priority: {chunk.get('priority', 'N/A')}, Author: {chunk.get('author', 'N/A')}):\n{chunk['content']}"
-        for chunk in retrieved_chunks
-    ])
+    rag_context = "\n\n".join(
+        [
+            f"**{chunk['chunk_type'].upper()}** "
+            f"(Priority: {chunk.get('priority', 'N/A')}, "
+            f"Author: {chunk.get('author', 'N/A')}):\n{chunk['content']}"
+            for chunk in retrieved_chunks
+        ]
+    )
 
-    prompt = f"""You are a senior technical writer and product analyst. Your task is to generate a customer-facing changelog using development context provided below.
+    enhanced_prompt = (
+        f"You are a GitHub development assistant. Your task is to generate a customer-facing "
+        f"changelog using development context provided below.\n\n"
+        f"**QUERY:** {query}\n\n"
+        f"**RELEVANT DEVELOPMENT CONTEXT:**\n{rag_context}\n\n"
+        f"The context includes code changes and descriptions, structured from a vector database.\n\n"
+    )
 
-You have access to summarized information from GitHub pull requests, including code changes and descriptions, structured from a vector database.
-
----
-
-**USER QUERY:** {query}
-
-**RELEVANT CONTEXT FROM VECTOR DATABASE:**
-{rag_context}
-
----
-
-### 🎯 Output Instructions:
-
-Write a clean, user-facing changelog in the following format:
-
----
-
-## Improvements
-- [One-line description of user-facing improvement]
-- [Another improvement...]
-
-## Bug Fixes
-- [One-line description of user-facing fix]
-- ...
-
----
-
-Each bullet point must:
-- Be one line
-- Use simple, clear, non-technical language
-- Start with a verb or user-centric phrase (e.g. "Improved", "Now lets you", "Fixed an issue that...")
-- Focus **only** on what changed from the user's perspective (not from the developer's point of view)
-- Omit all references to commits, PRs, code diffs, lines added/removed, etc.
-
-Do not include a section on "Development Activity Overview", "file count", or stats unless directly useful to a user.
-
-Write in a **professional yet conversational** tone. Think like you're writing release notes for Notion, Linear, or Figma.
-
-Only include **Improvements** and **Bug Fixes** sections.
-
-"""
-    return prompt
+    return enhanced_prompt
 
 
 def _create_chunked_prompt(chunks: list[SemanticChunk], original_data: dict[str, Any]) -> str:
@@ -476,10 +452,11 @@ def _create_chunked_prompt(chunks: list[SemanticChunk], original_data: dict[str,
         chunk_groups[chunk_type].append(chunk)
 
     # Build prompt with organized chunks
-    prompt = """You are a product analyst creating user-facing development updates. Focus only on changes that directly impact users, customers, or product functionality.
-
-DEVELOPMENT DATA:
-"""
+    prompt = (
+        "You are a product analyst creating user-facing development updates. "
+        "Focus only on changes that directly impact users, customers, or product functionality.\n\n"
+        "DEVELOPMENT DATA:\n"
+    )
 
     # Add chunks by type
     for chunk_type, type_chunks in chunk_groups.items():
@@ -487,63 +464,58 @@ DEVELOPMENT DATA:
         for chunk in type_chunks[:5]:  # Limit chunks per type to avoid overwhelming
             prompt += f"\n{chunk.content}\n"
 
-        if len(type_chunks) > 5:
-            prompt += f"\n... and {len(type_chunks) - 5} more {chunk_type} chunks\n"
+        if len(type_chunks) > MAX_CHUNK_DISPLAY:
+            prompt += f"\n... and {len(type_chunks) - MAX_CHUNK_DISPLAY} more {chunk_type} chunks\n"
 
-    prompt += """
-
-Create a concise, user-focused update that highlights:
-
-• New features and functionality added
-• User experience improvements 
-• Bug fixes that affect user workflows, do not include internal fixes, code internals, only user facing changes.
-• Performance enhancements users will notice
-• API changes that impact integrations
-
-IMPORTANT: DO NOT CREATE LIST THE HIGHLIGHTS, JUST WRITE THE SUMMARY AS A PERSON WOULD DO.
-
-EXCLUDE:
-- Internal refactoring or code organization
-- Security patches (unless they change user behavior)
-- Developer tooling updates
-- Build system changes
-- Documentation updates
-- Test improvements
-
-
-Write in a conversational tone as if updating stakeholders on meaningful product progress. Focus on the "what" and "why" rather than technical implementation details."""
+    prompt += (
+        "\n\nCreate a concise, user-focused update that highlights:\n\n"
+        "• New features and functionality added\n"
+        "• User experience improvements\n"
+        "• Bug fixes that affect user workflows, do not include internal fixes, "
+        "code internals, only user facing changes.\n"
+        "• Performance enhancements users will notice\n"
+        "• API changes that impact integrations\n\n"
+        "IMPORTANT: DO NOT CREATE LIST THE HIGHLIGHTS, JUST WRITE THE SUMMARY AS A PERSON WOULD DO.\n\n"
+        "EXCLUDE:\n"
+        "- Internal refactoring or code organization\n"
+        "- Security patches (unless they change user behavior)\n"
+        "- Developer tooling updates\n"
+        "- Build system changes\n"
+        "- Documentation updates\n"
+        "- Test improvements\n\n\n"
+        "Write in a conversational tone as if updating stakeholders on meaningful product "
+        'progress. Focus on the "what" and "why" rather than technical implementation details.'
+    )
 
     return prompt
 
 
 def _create_flattened_prompt(data: dict[str, Any] | None, flattened_data: dict[str, Any]) -> str:
     """Create prompt using the existing flattened approach."""
-    prompt = f"""You are a product analyst creating user-facing development updates. Focus only on changes that directly impact users, customers, or product functionality.
-
-DEVELOPMENT DATA:
-{flattened_data}
-
-Create a concise, user-focused update that highlights:
-
-• New features and functionality added
-• User experience improvements
-• Bug fixes that affect user workflows, do not include internal fixes, code internals, only user facing changes.
-• Performance enhancements users will notice
-• API changes that impact integrations
-
-IMPORTANT: DO NOT CREATE LIST THE HIGHLIGHTS, JUST WRITE THE SUMMARY AS A PERSON WOULD DO.
-
-EXCLUDE:
-- Internal refactoring or code organization
-- Security patches (unless they change user behavior)
-- Developer tooling updates
-- Build system changes
-- Documentation updates
-- Test improvements
-
-Write in a conversational tone as if updating stakeholders on meaningful product progress. Focus on the "what" and "why" rather than technical implementation details.
-
-If no user-facing changes are found, simply state "No significant user-facing changes in this period" and briefly mention the type of maintenance work done."""
+    prompt = (
+        f"You are a product analyst creating user-facing development updates. "
+        f"Focus only on changes that directly impact users, customers, or product functionality.\n\n"
+        f"DEVELOPMENT DATA:\n{flattened_data}\n\n"
+        f"Create a concise, user-focused update that highlights:\n\n"
+        f"• New features and functionality added\n"
+        f"• User experience improvements\n"
+        f"• Bug fixes that affect user workflows, do not include internal fixes, "
+        f"code internals, only user facing changes.\n"
+        f"• Performance enhancements users will notice\n"
+        f"• API changes that impact integrations\n\n"
+        f"IMPORTANT: DO NOT CREATE LIST THE HIGHLIGHTS, JUST WRITE THE SUMMARY AS A PERSON WOULD DO.\n\n"
+        f"EXCLUDE:\n"
+        f"- Internal refactoring or code organization\n"
+        f"- Security patches (unless they change user behavior)\n"
+        f"- Developer tooling updates\n"
+        f"- Build system changes\n"
+        f"- Documentation updates\n"
+        f"- Test improvements\n\n"
+        f"Write in a conversational tone as if updating stakeholders on meaningful product "
+        f'progress. Focus on the "what" and "why" rather than technical implementation details.\n\n'
+        f'If no user-facing changes are found, simply state "No significant user-facing '
+        f'changes in this period" and briefly mention the type of maintenance work done.'
+    )
 
     return prompt
 
