@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Calendar, Clock, ArrowLeft, Github, ExternalLink, GitPullRequest, Brain, Loader2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Calendar, Clock, ArrowLeft, ExternalLink, GitPullRequest, Brain, Loader2 } from "lucide-react";
 import { useSession } from "@/providers/session-provider";
 
 interface Repository {
@@ -67,7 +66,6 @@ interface ProjectData {
 export default function ProjectAISummaryPage() {
   const params = useParams();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const session = useSession();
   
   const [selectedWeek, setSelectedWeek] = useState<WeekData | null>(null);
@@ -497,7 +495,7 @@ export default function ProjectAISummaryPage() {
               prs_analyzed: enhancedSummaryData.context.total_prs_in_period || 0,
               commits_analyzed: enhancedSummaryData.context.total_commits_in_period || 0,
               has_code_diffs: true,
-              has_pr_comments: enhancedSummaryData.detailed_prs ? enhancedSummaryData.detailed_prs.some((pr: any) => pr.comments && pr.comments.length > 0) : false,
+              has_pr_comments: enhancedSummaryData.detailed_prs ? enhancedSummaryData.detailed_prs.some((pr: PullRequest) => pr.comments && pr.comments > 0) : false,
               fallback_reason: enhancedSummaryData.context.fallback_reason || null,
               token_usage: aiSummary.token_usage || {},
               date_range: enhancedSummaryData.period_statistics.date_range
@@ -542,7 +540,7 @@ export default function ProjectAISummaryPage() {
         try {
           const errorJson = JSON.parse(errorText);
           console.error('   Parsed Error:', JSON.stringify(errorJson, null, 2));
-        } catch (e) {
+        } catch {
           console.error('   Raw Error Text:', errorText);
         }
         
