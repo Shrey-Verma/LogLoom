@@ -30,7 +30,7 @@ export default function GitHubIntegrationPage() {
           const data = await response.json()
           if (data.repositories && data.repositories.length > 0) {
             // User already has access, redirect to projects page
-            router.push('/en/app/repositories')
+            router.push('/en/app')
           }
         }
       } catch {

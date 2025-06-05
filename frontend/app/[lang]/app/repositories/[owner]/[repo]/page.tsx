@@ -202,7 +202,7 @@ export default function ProjectDetailPage() {
       <div className="mb-8">
         <Button 
           variant="ghost" 
-          onClick={() => router.push('/en/app/repositories')}
+          onClick={() => router.push('/en/app')}
           className="mb-4"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />

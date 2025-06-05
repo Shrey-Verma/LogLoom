@@ -33,7 +33,7 @@ export default function GitHubSSOButton({ onError }: GitHubSSOButtonProps) {
         const repoData = await repoResponse.json()
         if (repoData.repositories && repoData.repositories.length > 0) {
           // We already have access, redirect to projects page
-          router.push('/en/app/repositories')
+          router.push('/en/app')
           return
         }
       }
