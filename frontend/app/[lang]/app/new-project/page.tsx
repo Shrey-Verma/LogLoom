@@ -1,25 +1,52 @@
 "use client"
 
-import { redirect } from "next/navigation"
+import {  useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ArrowRight } from "lucide-react"
 import { useState } from "react"
+import { useSession } from "@/providers/session-provider"
 
 export default function CreateProjectPage() {
   const [projectName, setProjectName] = useState("")
   const [instructions, setInstructions] = useState("")
-
-  const handleSaveAndContinue = () => {
+  const router = useRouter()
+  const session = useSession()
+  
+  const handleSaveAndContinue = async () => {
     if (!projectName.trim()) {
       alert("Please enter a project name.")
       return
     }
-    // TODO: Save project details to backend
-    // For now, redirecting to the next step (e.g., GitHub connection)
-    redirect("/github") 
+    const projectData = {
+      name: projectName,
+      prompt_instructions_style: instructions,
+    };
+
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/projects`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify(projectData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: "Failed to save project." }));
+        throw new Error(errorData.detail || 'Failed to save project.');
+      }
+
+      await response.json(); 
+    } catch (error) {
+      console.error("Failed to save project:", error);
+      alert(error instanceof Error ? error.message : "An unexpected error occurred while saving the project.");
+      return;
+    }
+    router.push("/en/app/github")
   }
 
   return (
@@ -57,7 +84,7 @@ export default function CreateProjectPage() {
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
             placeholder="e.g., Write in a friendly and enthusiastic tone. Focus on new features and bug fixes. Mention the impact on users."
-            className="min-h-[120px] text-base"
+            className="min-h-[288px] text-base"
           />
           <p className="text-sm text-muted-foreground">
             Describe how your product updates should be written (e.g., tone, style, key information to include). This will guide the AI.

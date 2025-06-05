@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
   // by the `@supabase/ssr` package. It exchanges an auth code for the user's session.
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get('code');  
+  let has_onboarded = true
 
   if (code) {
     const supabase = await createClient();
@@ -16,6 +17,7 @@ export async function GET(request: NextRequest) {
     const { data: session } = await supabase.auth.getSession()
     
     await createUser(session?.session)    
+    has_onboarded = false
     
     if (error) {
       return NextResponse.redirect(
@@ -31,7 +33,7 @@ export async function GET(request: NextRequest) {
   // URL to redirect to after sign in process completes
   return NextResponse.redirect(
     getStatusRedirect(
-      `${requestUrl.origin}/app`,
+      has_onboarded ? `${requestUrl.origin}/app` : `${requestUrl.origin}/app/onboarding`,
       'Success!',
       'You are now signed in.'
     )

@@ -12,6 +12,8 @@ from app.projects.models import (
     Project,
 )
 from app.projects.project_repository import ProjectRepository
+from app.users.dependencies import get_user_repository
+from app.users.user_repository import UserRepository
 
 
 class ProjectCreate(BaseModel):
@@ -49,6 +51,7 @@ def get_project_repository() -> ProjectRepository:
 async def create_project_endpoint(
     project_create_data: ProjectCreate,
     current_user: UserAuthProfileDep,
+    user_repo: UserRepository = Depends(get_user_repository),
     repo: ProjectRepository = Depends(get_project_repository),
 ) -> Project:
     """Create a new project for the currently authenticated user."""
@@ -71,6 +74,9 @@ async def create_project_endpoint(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to create project.",
         )
+
+    await user_repo.user_onboarded(user_id=current_user.id)
+
     return created_project
 
 

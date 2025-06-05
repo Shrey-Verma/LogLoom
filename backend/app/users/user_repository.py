@@ -106,3 +106,29 @@ class UserRepository:
         except Exception as e:
             print(f"Error creating user: {e!s}")
             return None
+
+    async def user_onboarded(self, user_id: UUID) -> User | None:
+        """Set the user's onboarded status to True.
+
+        Args:
+            user_id: The ID of the user to update.
+
+        Returns:
+            The updated User object if successful, otherwise None.
+
+        """
+        try:
+            response: PostgrestAPIResponse = await (
+                self.client.table(self._TABLE_NAME)
+                .update({"is_onboarded": True})
+                .eq("id", str(user_id))
+                .execute()
+            )
+
+            if response.data:
+                user_data = response.data[0]
+                return User.model_validate(user_data)
+
+        except Exception as e:
+            print(f"Error updating user: {e!s}")
+            return None

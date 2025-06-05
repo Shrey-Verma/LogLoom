@@ -129,7 +129,7 @@ export default function ProjectDetailPage() {
   }, [fetchProjectDetails])
 
   const handleAnalyzeProject = () => {
-    router.push(`/en/ai-summary/${owner}/${repo}`)
+    router.push(`/en/app/ai-summary/${owner}/${repo}`)
   }
 
   const formatDate = (dateString: string) => {
@@ -202,7 +202,7 @@ export default function ProjectDetailPage() {
       <div className="mb-8">
         <Button 
           variant="ghost" 
-          onClick={() => router.push('/en/github/projects')}
+          onClick={() => router.push('/en/app/repositories')}
           className="mb-4"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />

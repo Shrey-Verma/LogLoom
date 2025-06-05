@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       
       return NextResponse.redirect(
         getStatusRedirect(
-          `${requestUrl.origin}/en/github/projects?installation_id=${installationId}`,
+          `${requestUrl.origin}/en/app/repositories?installation_id=${installationId}`,
           'Success!',
           'GitHub App has been successfully connected.'
         )
@@ -55,5 +55,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(`${requestUrl.origin}/en/github`);
+  return NextResponse.redirect(`${requestUrl.origin}/en/app/github`);
 }

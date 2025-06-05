@@ -6,13 +6,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ROUTES } from '@/lib/routes'
 import { addContentSecurityPolicyToRes } from '@/utils/middleware/csp'
 import { createClient, updateSession } from '@/utils/supabase/middleware'
+import { getUser } from "@/domains/user/user-service";
 
 const authRequiredRoutes = [
   '/app*',
   '/settings*',
   '/profile',
   '/admin',
-  '/billing',
+  '/billing',  
 ]
 
 const authRequiredRouteRegexes = authRequiredRoutes.map(
@@ -58,11 +59,19 @@ async function redirectToAppFromLogin(req: NextRequest, res: NextResponse): Prom
   const supabase = createClient(req)
 
   const {
-    data: { user },
+    data: { user},
   } = await supabase.auth.getUser()
 
-  if (user) {
-    return NextResponse.redirect(new URL('/app', req.url))
+  const session = (await supabase.auth.getSession()).data.session
+
+  if (user) {    
+    const userData = await getUser(user.id, session)    
+
+    if (!userData.is_onboarded) {
+      return NextResponse.redirect(new URL('/en/app/onboarding', req.url))
+    }
+
+    return NextResponse.redirect(new URL('/en/app', req.url))
   }
 
   return addContentSecurityPolicyToRes(res)

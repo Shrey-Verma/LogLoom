@@ -98,7 +98,7 @@ export default function ProjectSelectionPage() {
   const handleSelectProject = (repository: Repository) => {
     // Navigate to project dashboard or PR list
     const [owner, repo] = repository.full_name.split('/')
-    router.push(`/en/github/projects/${owner}/${repo}`)
+    router.push(`/en/app/repositories/${owner}/${repo}`)
   }
 
   const handleViewOnGitHub = (url: string) => {
@@ -109,7 +109,7 @@ export default function ProjectSelectionPage() {
     return (
       <div className="container mx-auto p-6">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">Select a Project</h1>
+          <h1 className="text-3xl font-bold mb-2">Select a Repository</h1>
           <p className="text-gray-600">Choose a repository to analyze pull requests</p>
         </div>
         
@@ -136,7 +136,7 @@ export default function ProjectSelectionPage() {
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
           <Github className="h-8 w-8" />
-          Select a Project
+          Select a Repository
         </h1>
         <p className="text-gray-600">
           Choose from {repositories.length} accessible repositories to analyze pull requests
@@ -152,7 +152,7 @@ export default function ProjectSelectionPage() {
             <p className="text-gray-600 mb-4">
               No repositories are accessible through your GitHub App installation.
             </p>
-            <Button onClick={() => router.push('/en/github')} variant="outline">
+            <Button onClick={() => router.push('/en/app/github')} variant="outline">
               Back to GitHub Setup
             </Button>
           </CardContent>

@@ -33,7 +33,7 @@ export default function GitHubSSOButton({ onError }: GitHubSSOButtonProps) {
         const repoData = await repoResponse.json()
         if (repoData.repositories && repoData.repositories.length > 0) {
           // We already have access, redirect to projects page
-          router.push('/en/github/projects')
+          router.push('/en/app/repositories')
           return
         }
       }
@@ -53,11 +53,7 @@ export default function GitHubSSOButton({ onError }: GitHubSSOButtonProps) {
 
       const { installUrl } = await response.json()
      
-      router.push(installUrl)
-      
-      // Store the current URL to redirect back after installation
-      localStorage.setItem('github_sso_redirect', '/en/github/projects')
-      
+      router.push(installUrl)      
       
     } catch (error) {
       console.error('GitHub SSO error:', error)

@@ -1086,9 +1086,7 @@ async def github_app_setup_callback(
 
         # Construct the frontend redirect URL - support both development and production
         frontend_base_url = "http://localhost:3000"  # You might want to make this configurable
-        frontend_redirect_url = (
-            f"{frontend_base_url}/en/github/projects?installation_id={installation_id}"
-        )
+        frontend_redirect_url = f"{frontend_base_url}/en/app?installation_id={installation_id}"
 
         if state:
             frontend_redirect_url += f"&state={state}"
@@ -1099,4 +1097,4 @@ async def github_app_setup_callback(
     except Exception as e:
         logger.error("Error in setup callback: %s", e)
         # Redirect to GitHub setup page on error
-        return RedirectResponse(url="http://localhost:3000/en/github", status_code=302)
+        return RedirectResponse(url="http://localhost:3000/en/app/github", status_code=302)
