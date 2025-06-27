@@ -5,13 +5,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Upload, X } from "lucide-react"
 import { useState } from "react"
 import { useSession } from "@/providers/session-provider"
 
 export default function CreateProjectPage() {
   const [projectName, setProjectName] = useState("")
   const [instructions, setInstructions] = useState("")
+  const [file, setFile] = useState<File | null>(null)
   const router = useRouter()
   const session = useSession()
   
@@ -20,19 +21,21 @@ export default function CreateProjectPage() {
       alert("Please enter a project name.")
       return
     }
-    const projectData = {
-      name: projectName,
-      prompt_instructions_style: instructions,
-    };
+
+    const formData = new FormData();
+    formData.append('name', projectName);
+    formData.append('prompt_instructions_style', instructions);
+    if (file) {
+      formData.append('file', file);
+    }
 
     try {
       const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/projects`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           'Authorization': `Bearer ${session?.access_token}`,
         },
-        body: JSON.stringify(projectData),
+        body: formData,
       });
 
       if (!response.ok) {
@@ -47,6 +50,29 @@ export default function CreateProjectPage() {
       return;
     }
     router.push("/en/app/github")
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0] || null
+    
+    if (selectedFile) {
+      if (selectedFile.type !== 'application/pdf') {
+        alert('Please select a PDF file only.')
+        e.target.value = '' // Clear the input
+        return
+      }
+      setFile(selectedFile)
+    } else {
+      setFile(null)
+    }
+  }
+
+  const handleDeleteFile = () => {
+    setFile(null)
+    const fileInput = document.getElementById('file') as HTMLInputElement
+    if (fileInput) {
+      fileInput.value = ''
+    }
   }
 
   return (
@@ -88,6 +114,38 @@ export default function CreateProjectPage() {
           />
           <p className="text-sm text-muted-foreground">
             Describe how your product updates should be written (e.g., tone, style, key information to include). This will guide the AI.
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="file" className="text-base font-medium">Upload Project File (Optional)</Label>
+          <div className="flex items-center gap-4">
+            <Input
+              id="file"
+              type="file"
+              accept=".pdf"
+              onChange={handleFileChange}
+              className="text-base"
+            />
+            {file && (
+              <div className="flex items-center gap-2">
+                <p className="text-sm text-muted-foreground">
+                  Selected: {file.name}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDeleteFile}
+                  className="h-6 w-6 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Upload any additional documentation or files related to your project. Only PDF files are allowed.
           </p>
         </div>
 
