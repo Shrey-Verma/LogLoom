@@ -176,32 +176,56 @@ class GithubAppConnection(BaseModel):
         try:
             prs = []
             page = 1
-            while True:
-                response = self._get_session().get(
-                    f"https://api.github.com/repos/{owner}/{repo}/pulls",
-                    params={"state": state, "page": page, "per_page": 100},
-                    timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
-                )
-                response.raise_for_status()
+            max_pages = 5
 
-                page_prs = response.json()
-                if not page_prs:
-                    break
-
-                # Get detailed PR data for each PR
-                for pr_summary in page_prs:
-                    pr_response = self._get_session().get(
-                        pr_summary["url"], timeout=AUTH_REQUEST_TIMEOUT_SECONDS
+            while page <= max_pages:
+                try:
+                    response = self._get_session().get(
+                        f"https://api.github.com/repos/{owner}/{repo}/pulls",
+                        params={"state": state, "page": page, "per_page": 100},
+                        timeout=AUTH_REQUEST_TIMEOUT_SECONDS,
                     )
-                    pr_response.raise_for_status()
-                    prs.append(PullRequest.model_validate(pr_response.json()))
 
-                page += 1
+                    if (
+                        response.status_code == status.HTTP_403_FORBIDDEN
+                        and "X-RateLimit-Remaining" in response.headers
+                    ):
+                        remaining = int(response.headers["X-RateLimit-Remaining"])
+                        if remaining == 0:
+                            reset_time = int(response.headers["X-RateLimit-Reset"])
+                            wait_time = reset_time - int(time.time())
+                            if wait_time > 0:
+                                logger.warning("Rate limit exceeded, waiting %s seconds", wait_time)
+                                time.sleep(min(wait_time, 60))  # Wait up to 60 seconds
+                                continue
+
+                    response.raise_for_status()
+                    page_prs = response.json()
+
+                    if not page_prs:
+                        break
+
+                    for pr_summary in page_prs:
+                        try:
+                            prs.append(PullRequest.model_validate(pr_summary))
+                        except Exception as e:
+                            logger.warning("Error parsing PR data: %s", e)
+                            continue
+
+                    page += 1
+                    time.sleep(1)
+
+                except requests.Timeout:
+                    logger.warning("Timeout fetching PRs")
+                    break
+                except requests.RequestException as e:
+                    logger.warning("Error fetching PRs: %s", e)
+                    break
 
             return prs
 
-        except requests.RequestException as e:
-            error_msg = f"Error getting pull requests: {e!s}"
+        except Exception as e:
+            error_msg = f"Error listing pull requests: {e!s}"
             logger.error(error_msg)
             raise ValueError(error_msg) from None
 
