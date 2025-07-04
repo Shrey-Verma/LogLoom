@@ -9,6 +9,7 @@ import { Github, GitPullRequest, Lock, Unlock, ExternalLink, ArrowRight } from "
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "@/providers/session-provider"
 import { getGithubConnectionByUser } from "@/domains/connection/connection-service"
+import { Input } from "@/components/ui/input"
 
 interface Repository {
   id: string
@@ -34,6 +35,8 @@ interface RepositoriesResponse {
 export default function ProjectSelectionPage() {
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [loading, setLoading] = useState(true)
+  const [publicRepoUrl, setPublicRepoUrl] = useState("")
+  const [urlError, setUrlError] = useState("")
   const session = useSession()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -105,6 +108,22 @@ export default function ProjectSelectionPage() {
     window.open(url, '_blank')
   }
 
+  const handlePublicRepoSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setUrlError("")
+
+    // Basic validation for GitHub URL format
+    const githubUrlPattern = /^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/?$/
+    if (!githubUrlPattern.test(publicRepoUrl)) {
+      setUrlError("Please enter a valid GitHub repository URL (e.g., https://github.com/owner/repo)")
+      return
+    }
+
+    // Extract owner and repo from URL
+    const [owner, repo] = publicRepoUrl.split('github.com/')[1].split('/')
+    router.push(`/en/app/repositories/${owner}/${repo}`)
+  }
+
   if (loading) {
     return (
       <div className="container mx-auto p-6">
@@ -142,6 +161,31 @@ export default function ProjectSelectionPage() {
           Choose from {repositories.length} accessible repositories to analyze pull requests
         </p>
       </div>
+
+      {/* Add public repository form */}
+      <Card className="mb-8">
+        <CardHeader>
+          <CardTitle>Analyze Public Repository</CardTitle>
+          <CardDescription>Enter the URL of any public GitHub repository to analyze its pull requests</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePublicRepoSubmit} className="flex gap-4">
+            <div className="flex-1">
+              <Input
+                type="url"
+                placeholder="https://github.com/owner/repository"
+                value={publicRepoUrl}
+                onChange={(e) => setPublicRepoUrl(e.target.value)}
+                className={urlError ? "border-red-500" : ""}
+              />
+              {urlError && <p className="text-red-500 text-sm mt-1">{urlError}</p>}
+            </div>
+            <Button type="submit">
+              Analyze Repository <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
       {repositories.length === 0 ? (
         <Card className="max-w-md mx-auto">

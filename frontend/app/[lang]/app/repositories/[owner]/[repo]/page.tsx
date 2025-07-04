@@ -76,53 +76,45 @@ export default function ProjectDetailPage() {
     try {
       setLoading(true)
       
-      // Get installation_id from localStorage if available
-      const installationId = localStorage.getItem('github_app_installation_id')
+      // For public repositories, try without installation ID first
+      let response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${owner}/${repo}/details`, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { 'Authorization': `Bearer ${session.access_token}` } : {})
+        },
+      })
       
-      let response;
-      
-      // Try the general endpoint first with installation_id as query param      
-      if (installationId) {        
-        const urlWithQuery = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${owner}/${repo}/details?installation_id=${installationId}`
-        response = await fetch(urlWithQuery, {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session?.access_token}`,
-          },
-        })
-        
-        // If that fails, try the installation-specific endpoint
-        if (!response.ok) {
-          const urlWithPath = `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories/${owner}/${repo}/details`
-          response = await fetch(urlWithPath, {
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${session?.access_token}`,
-            },
-          })
+      // If that fails and we have an installation ID, try with it
+      if (!response.ok) {
+        const installationId = localStorage.getItem('github_app_installation_id')
+        if (installationId) {
+          response = await fetch(
+            `${process.env.NEXT_PUBLIC_BASE_URL}/github/app/installation/${installationId}/repositories/${owner}/${repo}/details`,
+            {
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session?.access_token}`,
+              },
+            }
+          )
         }
-      } else {
-        // If no installation_id, try the general endpoint without query param
-        response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/github/app/repositories/${owner}/${repo}/details`, {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session?.access_token}`,
-          },
-        })
       }
 
       if (response.ok) {
         const data = await response.json()
         setProjectData(data)
       } else {
-        console.error('Failed to fetch project details')
+        const error = await response.json()
+        console.error('Failed to fetch project details:', error)
+        router.push('/en/app/repositories?error=' + encodeURIComponent(error.detail || 'Failed to fetch repository details'))
       }
     } catch (err) {
       console.error('Error fetching project details:', err)
+      router.push('/en/app/repositories?error=' + encodeURIComponent('Network error while fetching repository details'))
     } finally {
       setLoading(false)
     }
-  }, [owner, repo, session?.access_token])
+  }, [owner, repo, session?.access_token, router])
 
   useEffect(() => {
     fetchProjectDetails()
