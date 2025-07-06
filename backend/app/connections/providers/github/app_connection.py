@@ -200,14 +200,42 @@ class GithubAppConnection(BaseModel):
                                 continue
 
                     response.raise_for_status()
-                    page_prs = response.json()
+                    data = response.json()
 
-                    if not page_prs:
+                    if not data:
                         break
 
-                    for pr_summary in page_prs:
+                    for pr_data in data:
                         try:
-                            prs.append(PullRequest.model_validate(pr_summary))
+                            # Add default values for missing fields
+                            pr_data.setdefault("merged", False)
+                            pr_data.setdefault("mergeable", None)
+                            pr_data.setdefault("comments", 0)
+                            pr_data.setdefault("review_comments", 0)
+                            pr_data.setdefault("commits", 0)
+                            pr_data.setdefault("additions", 0)
+                            pr_data.setdefault("deletions", 0)
+                            pr_data.setdefault("changed_files", 0)
+
+                            try:
+                                detailed_pr = self.get_pull_request(owner, repo, pr_data["number"])
+                                pr_data.update(
+                                    {
+                                        "merged": detailed_pr.merged,
+                                        "mergeable": detailed_pr.mergeable,
+                                        "comments": detailed_pr.comments,
+                                        "review_comments": detailed_pr.review_comments,
+                                        "commits": detailed_pr.commits,
+                                        "additions": detailed_pr.additions,
+                                        "deletions": detailed_pr.deletions,
+                                        "changed_files": detailed_pr.changed_files,
+                                    }
+                                )
+                            except Exception as e:
+                                logger.warning("Error getting detailed PR info: %s", e)
+
+                            pr = PullRequest.model_validate(pr_data)
+                            prs.append(pr)
                         except Exception as e:
                             logger.warning("Error parsing PR data: %s", e)
                             continue
@@ -215,17 +243,14 @@ class GithubAppConnection(BaseModel):
                     page += 1
                     time.sleep(1)
 
-                except requests.Timeout:
-                    logger.warning("Timeout fetching PRs")
-                    break
                 except requests.RequestException as e:
-                    logger.warning("Error fetching PRs: %s", e)
+                    logger.error("Error fetching PRs page %s: %s", page, e)
                     break
 
             return prs
 
         except Exception as e:
-            error_msg = f"Error listing pull requests: {e!s}"
+            error_msg = f"Error listing pull requests: {e}"
             logger.error(error_msg)
             raise ValueError(error_msg) from None
 

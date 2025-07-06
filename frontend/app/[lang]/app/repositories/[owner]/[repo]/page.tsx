@@ -192,46 +192,34 @@ export default function ProjectDetailPage() {
     <div className="container mx-auto p-6">
       {/* Header */}
       <div className="mb-8">
-        <Button 
-          variant="ghost" 
-          onClick={() => router.push('/en/app')}
-          className="mb-4"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Projects
-        </Button>
-        
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
-              {repository.private ? (
-                <Lock className="h-8 w-8 text-gray-500" />
-              ) : (
-                <Unlock className="h-8 w-8 text-gray-500" />
-              )}
-              {repository.name}
-            </h1>
-            <p className="text-gray-600 mb-2">{repository.full_name}</p>
-            {repository.description && (
-              <p className="text-gray-700 mb-4">{repository.description}</p>
-            )}
-            <div className="flex items-center gap-4">
-              <Badge variant={repository.private ? "secondary" : "outline"}>
-                {repository.private ? "Private" : "Public"}
-              </Badge>
-              <span className="text-sm text-gray-500">
-                Default branch: {repository.default_branch}
-              </span>
+        <div className="flex justify-between items-center">
+          <div className="flex items-center gap-4">
+            <Button variant="outline" size="sm" onClick={() => router.back()}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
+            <div>
+              <h1 className="text-3xl font-bold flex items-center gap-2">
+                {repository.private ? (
+                  <Lock className="h-6 w-6 text-gray-500" />
+                ) : (
+                  <Unlock className="h-6 w-6 text-gray-500" />
+                )}
+                {repository.name}
+              </h1>
+              <p className="text-gray-600">{repository.description || "No description available"}</p>
             </div>
           </div>
-          
-          <Button 
-            variant="outline"
-            onClick={() => window.open(repository.html_url, '_blank')}
-          >
-            <ExternalLink className="h-4 w-4 mr-2" />
-            View on GitHub
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => router.push(`/en/app/repositories/${owner}/${repo}/codediff`)}>
+              <GitPullRequest className="h-4 w-4 mr-2" />
+              View Code Changes
+            </Button>
+            <Button variant="outline" onClick={() => window.open(repository.html_url, '_blank')}>
+              <ExternalLink className="h-4 w-4 mr-2" />
+              View on GitHub
+            </Button>
+          </div>
         </div>
       </div>
 

@@ -23,16 +23,17 @@ class PullRequest(BaseModel):
     merged_at: datetime | None = None
     html_url: str
     user: GitUser
-    body: str | None
-    draft: bool
-    merged: bool
-    mergeable: bool | None
-    comments: int
-    review_comments: int
-    commits: int
-    additions: int
-    deletions: int
-    changed_files: int
+    body: str | None = None
+    draft: bool = False
+    merged: bool = False
+    mergeable: bool | None = None
+    comments: int = 0
+    review_comments: int = 0
+    commits: int = 0
+    additions: int = 0
+    deletions: int = 0
+    changed_files: int = 0
+    files: list | None = None
 
 
 class GitRepository(BaseModel):
