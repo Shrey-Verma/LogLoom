@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   // URL to redirect to after sign in process completes
   return NextResponse.redirect(
     getStatusRedirect(
-      has_onboarded ? `${requestUrl.origin}/app` : `${requestUrl.origin}/app/onboarding`,
+      has_onboarded ? `${requestUrl.origin}/app/repositories` : `${requestUrl.origin}/app/onboarding`,
       'Success!',
       'You are now signed in.'
     )

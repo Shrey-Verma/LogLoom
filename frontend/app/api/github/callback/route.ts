@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const installationId = requestUrl.searchParams.get('installation_id');
   const setupAction = requestUrl.searchParams.get('setup_action');
 
-  if (installationId && setupAction === 'install') {
+  if (installationId && (setupAction === 'install' || setupAction === 'update')) {
     try {
       const supabase = await createClient();
       const { data: { session } } = await supabase.auth.getSession();
