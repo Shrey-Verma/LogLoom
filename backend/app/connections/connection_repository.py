@@ -161,6 +161,41 @@ class ConnectionRepository:
             logger.error("Error creating connection: %s", str(e))
             return None
 
+    async def update_connection(self, connection_id: UUID, update_data: dict) -> UserConnection | None:
+        """Update an existing connection in the Supabase table.
+
+        Args:
+            connection_id: The ID of the connection to update
+            update_data: Dictionary containing the fields to update
+
+        Returns:
+            The updated UserConnection object if successful, otherwise None.
+
+        """
+        try:
+            if "provider_data" in update_data:
+                update_data["encrypted_connection_provider_data"] = update_data["provider_data"]
+                update_data.pop("provider_data")
+
+            update_data["updated_at"] = datetime.now(UTC).isoformat()
+
+            response: PostgrestAPIResponse = await (
+                self.client.table(self._TABLE_NAME)
+                .update(update_data)
+                .eq("id", str(connection_id))
+                .execute()
+            )
+
+            if response.data:
+                connection_data = response.data[0]
+                return self._convert_response_to_user_connection(connection_data)
+
+            return None
+
+        except Exception as e:
+            logger.error("Error updating connection %s: %s", connection_id, e)
+            return None
+
     async def delete_connection(self, connection_id: UUID) -> bool:
         """Delete a connection from the Supabase table.
 

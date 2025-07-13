@@ -9,7 +9,8 @@ export async function GET(request: NextRequest) {
   const installationId = requestUrl.searchParams.get('installation_id');
   const setupAction = requestUrl.searchParams.get('setup_action');
 
-  if (installationId && (setupAction === 'install' || setupAction === 'update')) {
+  if (installationId) {
+    //TODO: handle update action (database saves update as a new connection)
     try {
       const supabase = await createClient();
       const { data: { session } } = await supabase.auth.getSession();
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
         );
       }
       
+      if (setupAction === 'install') {
       await createConnection({
         user_id: session.user.id,
         name: 'GitHub Integration',
@@ -43,6 +45,8 @@ export async function GET(request: NextRequest) {
           'GitHub App has been successfully connected.'
         )
       );
+    } else if (setupAction === 'update') {
+      
     } catch (error) {
       console.log('Error creating GitHub connection:', error);
       return NextResponse.redirect(
