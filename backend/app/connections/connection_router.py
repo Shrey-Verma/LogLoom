@@ -118,6 +118,7 @@ async def update_connection(
 
     Raises:
         HTTPException: If connection not found, user doesn't have access, or update fails
+
     """
     existing_connection = await connection_repo.get_connection(connection_id)
 

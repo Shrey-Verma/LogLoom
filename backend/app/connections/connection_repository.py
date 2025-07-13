@@ -161,7 +161,9 @@ class ConnectionRepository:
             logger.error("Error creating connection: %s", str(e))
             return None
 
-    async def update_connection(self, connection_id: UUID, update_data: dict) -> UserConnection | None:
+    async def update_connection(
+        self, connection_id: UUID, update_data: dict
+    ) -> UserConnection | None:
         """Update an existing connection in the Supabase table.
 
         Args:
