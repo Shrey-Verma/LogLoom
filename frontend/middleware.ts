@@ -119,25 +119,8 @@ export function middleware(req: NextRequest) {
   // )
   //   return
 
-  // Check if there is any supported locale in the pathname
-  const pathnameIsMissingLocale = i18n.locales.every(
-    (locale) =>
-      !pathname.startsWith(`/${locale}/`) && pathname !== `/${locale}`,
-  );
-
-  // Redirect if there is no locale
-  if (pathnameIsMissingLocale) {
-    const locale = getLocale(req);
-
-    // e.g. incoming request is /products
-    // The new URL is now /en-US/products
-    return NextResponse.redirect(
-      new URL(
-        `/${locale}${pathname.startsWith("/") ? "" : "/"}${pathname}`,
-        req.url,
-      ),
-    );
-  }
+  // No need to check for locale in pathname anymore
+  // Just continue with the request
 
   const res = NextResponse.next({
     request: {
@@ -163,5 +146,5 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   // Matcher ignoring `/_next/`, `/api/`, and backend API routes like `/ai-summary`, `/health`, `/github`
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|ai-summary|health|github).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.png|ai-summary|health|github).*)"],
 };

@@ -5,7 +5,7 @@ import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { signInWithOAuth } from "@/utils/auth/client"
-import { GebindBrand } from "@/components/ui/logo/gebind-brand"
+import { KarumiBrand } from "@/components/ui/logo/karumi-brand"
 export function LoginForm({
   className,
   ...props
@@ -26,8 +26,8 @@ export function LoginForm({
               href="#"
               className="flex flex-col items-center gap-2 font-medium"
             >
-              <GebindBrand className="w-auto" />
-              <span className="sr-only">Gebind Inc.</span>
+              <KarumiBrand className="w-auto" />
+              <span className="sr-only">Karumi Inc.</span>
             </a>            
           </div>
           <div className="grid gap-4 place-items-center">

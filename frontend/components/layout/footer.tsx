@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Container } from '@/components/ui-old/container'
-import { GebindBrand } from '@/components/ui/logo/gebind-brand'
+import { KarumiBrand } from '@/components/ui/logo/karumi-brand'
 
 export function Footer() {
   return (
@@ -9,7 +9,7 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           <div className="flex-shrink-0">
             <Link href="/" className="flex">
-              <GebindBrand />
+              <KarumiBrand />
             </Link>
             <p className="mt-6 text-base font-normal text-gray-300">
               Clarity gives you the blocks and components you need to create a

@@ -35,7 +35,7 @@ async def health_check() -> dict[str, str]:
 async def root() -> dict[str, str]:
     """Root endpoint."""
     return {
-        "message": "Welcome to the Gebind AI Summary API",
+        "message": "Welcome to the Karumi AI Summary API",
         "timestamp": datetime.now(UTC).isoformat(),
     }
 
