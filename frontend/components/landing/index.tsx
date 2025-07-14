@@ -4,12 +4,12 @@ import Link from "next/link"
 
 export default function ClientPage() {
   return (
-    <div className="font-sans min-h-screen bg-black text-white">
+    <div className="font-sans min-h-screen">
       {/* Header */}
       <div className="z-50 h-[var(--header-height)] sticky top-0 flex items-center justify-between px-[var(--gutter)]">
         <Link aria-label="Home" href="/">
           <svg
-            className="w-7 text-white opacity-50 hover:opacity-100 -translate-x-[1px] transition-opacity"
+            className="w-7  opacity-50 hover:opacity-100 -translate-x-[1px] transition-opacity"
             fill="currentColor"
             xmlns="http://www.w3.org/2000/svg"
             width="30px"
@@ -30,7 +30,7 @@ export default function ClientPage() {
       {/* Main content that's masked off */}
       <div className="[--start:var(--header-height)] lg:[--start:0] [--end:calc(2*var(--header-height))] lg:[--end:var(--header-height)] fixed inset-0 overflow-auto pb-[calc(var(--header-height)*1)] min-h-screen mask-content">
         <div className="w-[var(--content)] max-w-[calc(100vw-(2*var(--gutter)))] mx-auto pt-[calc(2*var(--header-height))] pb-[var(--header-height)]">
-          <header className="text-white">
+          <header className="">
             <div className="flex mb-6">
               <svg className="w-20" viewBox="0 0 794 152" fill="white" xmlns="http://www.w3.org/2000/svg">
                 <path
@@ -99,7 +99,7 @@ export default function ClientPage() {
 
             <div className="relative flex flex-col gap-y-4 max-w-[150px]">
               <svg
-                className="sig text-white w-full max-w-md mx-auto"
+                className="sig  w-full max-w-md mx-auto"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="121.367 45.262 247.785 105.363"
