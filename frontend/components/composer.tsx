@@ -75,6 +75,7 @@ export default function Composer({
     }
   }
 
+  
   // Determine if typing animation is in progress
   const isTyping =
     composerDisplayValue !== '' && displayText !== composerDisplayValue
