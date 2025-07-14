@@ -5,7 +5,7 @@ import Link from "next/link"
 export default function ClientPage() {
   return (
     <div className="font-sans min-h-screen bg-gray-800">
-      {/* Header */}
+    
       <div className="z-50 h-[var(--header-height)] sticky top-0 flex items-center justify-between px-[var(--gutter)]">
         <Link aria-label="Home" href="/">
           <svg
