@@ -89,7 +89,7 @@ function isAuthRoute(url: URL): boolean {
   return url.pathname.includes('/signin')
 }
 
-
+/*
 function getLocale(request: NextRequest): string | undefined {
   // Negotiator expects plain object so we need to transform headers
   const negotiatorHeaders: Record<string, string> = {};
@@ -104,9 +104,9 @@ function getLocale(request: NextRequest): string | undefined {
 
   return locale;
 }
+*/
 
-export function middleware(req: NextRequest) {
-  const pathname = req.nextUrl.pathname;
+export function middleware(req: NextRequest) {  
 
   // // `/_next/` and `/api/` are ignored by the watcher, but we need to ignore files in `public` manually.
   // // If you have one
