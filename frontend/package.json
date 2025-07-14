@@ -30,6 +30,7 @@
     "@t3-oss/env-nextjs": "^0.13.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "embla-carousel-react": "^8.6.0",
     "lucide-react": "^0.482.0",
     "motion": "^12.5.0",
     "negotiator": "^1.0.0",
