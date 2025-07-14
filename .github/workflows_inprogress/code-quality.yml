@@ -1,0 +1,26 @@
+# .github/workflows/code-quality.yml
+
+name: "CI Code Quality Checks"
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'backend/**'
+
+
+jobs:
+  code-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: ./.github/actions/install-env
+
+      - name: Check Code Formatting
+        run: poetry run ruff format --check
+
+      - name: Run ruff on all files
+        run: poetry run ruff check app/ api/ --output-format=github
+
+      - name: Run pyright on all files
+        run: poetry run pyright app/ api/
