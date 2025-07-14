@@ -1,5 +1,5 @@
-/*import { NextRequest, NextResponse } from 'next/server'
-
+import { NextRequest, NextResponse } from 'next/server'
+/*
 import { ROUTES } from '@/lib/routes'
 import { addContentSecurityPolicyToRes } from '@/utils/middleware/csp'
 import { createClient, updateSession } from '@/utils/supabase/middleware'
@@ -102,7 +102,7 @@ function getLocale(request: NextRequest): string | undefined {
   return locale;
 }
 */
-/*
+
 export function middleware(req: NextRequest) {  
 
   // // `/_next/` and `/api/` are ignored by the watcher, but we need to ignore files in `public` manually.
@@ -124,7 +124,7 @@ export function middleware(req: NextRequest) {
       headers: new Headers(req.headers),
     },
   })
-
+/*
   // If it's login/signup route, add strict CSP headers, to avoid clickjacking attacks
   // TODO: we should add a CSP header to all the routes, not only the /auth ones
   if (isAuthRoute(req.nextUrl)) return redirectToAppFromLogin(req, res)
@@ -137,7 +137,7 @@ export function middleware(req: NextRequest) {
   if (isAuthRequiredPagesRouterRoute(req.nextUrl)) {    
     return authenticateRes(req, res)
   }
-
+*/
   return res
 }
 
@@ -145,4 +145,3 @@ export const config = {
   // Matcher ignoring `/_next/`, `/api/`, and backend API routes like `/ai-summary`, `/health`, `/github`
   matcher: ["/((?!api|_next/static|_next/image|favicon.png|ai-summary|health|github).*)"],
 };
-*/
