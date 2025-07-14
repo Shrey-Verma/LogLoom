@@ -97,7 +97,7 @@ export default function ClientPage() {
               bottlenecks.
             </p>
 
-            <div className="relative flex flex-col gap-y-4 pl-[0%]">
+            <div className="relative flex flex-col gap-y-4 max-w-[150px]">
               <svg
                 className="sig text-white w-full max-w-md mx-auto"
                 xmlns="http://www.w3.org/2000/svg"
