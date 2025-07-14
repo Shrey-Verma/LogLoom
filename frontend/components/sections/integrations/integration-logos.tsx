@@ -1,5 +1,6 @@
 import { Container } from '../../ui-old/container'
 import { Section } from '../../ui-old/section'
+import Image from 'next/image'
 
 export function IntegrationLogos() {
   return (
@@ -7,15 +8,19 @@ export function IntegrationLogos() {
       <Container>
         <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-3">
           <div>
-            <img
+            <Image
               className="w-full md:hidden"
               src="https://cdn.rareblocks.xyz/collection/clarity/images/integrations/3/top-logos.png"
               alt="Top logos"
+              width={400}
+              height={200}
             />
-            <img
+            <Image
               className="hidden w-full md:block lg:translate-y-12"
               src="https://cdn.rareblocks.xyz/collection/clarity/images/integrations/3/left-logos.png"
               alt="Left logos"
+              width={400}
+              height={600}
             />
           </div>
 
@@ -30,15 +35,19 @@ export function IntegrationLogos() {
           </div>
 
           <div>
-            <img
+            <Image
               className="w-full md:hidden"
               src="https://cdn.rareblocks.xyz/collection/clarity/images/integrations/3/bottom-logos.png"
               alt="Bottom logos"
+              width={400}
+              height={200}
             />
-            <img
+            <Image
               className="hidden w-full md:block lg:translate-y-12"
               src="https://cdn.rareblocks.xyz/collection/clarity/images/integrations/3/right-logos.png"
               alt="Right logos"
+              width={400}
+              height={600}
             />
           </div>
         </div>

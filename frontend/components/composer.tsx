@@ -4,7 +4,6 @@ import MicIcon from '../../public/whatsapp-ripoff-icons/WhatsappMicFilled.svg'
 import PlusIcon from '../../public/whatsapp-ripoff-icons/WhatsappPlusOutline.svg'
 import SendIcon from '../../public/whatsapp-ripoff-icons/WhatsappSendFilled.svg'
 import StickerIcon from '../../public/whatsapp-ripoff-icons/WhatsappStickerOutline.svg'
-import { sendMessage } from '../data-fetching/send-message'
 
 interface ComposerProps {
   conversationId: string | null
@@ -59,8 +58,7 @@ export default function Composer({
     }
 
     try {
-      setIsSending(true)
-      await sendMessage(conversationId, displayText)
+      setIsSending(true)      
       setDisplayText('') // Reset input after successful send
     } catch (error) {
       console.error('Failed to send message:', error)

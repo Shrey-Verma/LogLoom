@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Button } from '../../ui-old/button'
 import { Container } from '../../ui-old/container'
+import Image from 'next/image'
 
 export function VideoHero() {
   const [showVideo, setShowVideo] = useState(false)
@@ -100,10 +101,12 @@ export function VideoHero() {
           <div className="absolute inset-0 h-2/3 bg-gray-50" />
           <div className="relative mx-auto">
             <div className="lg:mx-auto lg:max-w-6xl">
-              <img
+              <Image
                 className="scale-110 transform"
                 src="https://cdn.rareblocks.xyz/collection/clarity/images/hero/2/illustration.png"
                 alt="Hero illustration"
+                width={1200}
+                height={800}
               />
             </div>
           </div>

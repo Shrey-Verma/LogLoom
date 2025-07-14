@@ -1,6 +1,7 @@
 import { Button } from '../../ui-old/button'
 import { Container } from '../../ui-old/container'
 import { Section } from '../../ui-old/section'
+import Image from 'next/image'
 
 export function TaskFeature() {
   return (
@@ -26,10 +27,12 @@ export function TaskFeature() {
           </div>
 
           <div>
-            <img
+            <Image
               className="mx-auto w-full"
               src="https://cdn.rareblocks.xyz/collection/clarity/images/features/2/illustration.png"
               alt="Task management illustration"
+              width={600}
+              height={400}
             />
           </div>
         </div>

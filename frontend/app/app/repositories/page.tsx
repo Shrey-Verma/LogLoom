@@ -81,7 +81,7 @@ export default function ProjectSelectionPage() {
     } finally {
       setLoading(false)
     }
-  }, [session?.access_token, router, searchParams])
+  }, [session, router, searchParams])
 
   useEffect(() => {
     // Check for installation_id from URL parameters (after GitHub App setup)

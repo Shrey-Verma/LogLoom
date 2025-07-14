@@ -1,5 +1,6 @@
 import { Container } from '../../ui-old/container'
 import { Section } from '../../ui-old/section'
+import Image from 'next/image'
 
 interface PlatformFeatureProps {
   image: string
@@ -20,10 +21,12 @@ function PlatformFeature({ image, title, description }: PlatformFeatureProps) {
             }}
           />
         </div>
-        <img
+        <Image
           className="relative mx-auto h-auto w-full drop-shadow-lg filter"
           src={image}
           alt={title}
+          width={300}
+          height={200}
         />
       </div>
 
@@ -74,10 +77,12 @@ export function PlatformFeatures() {
 
         <div className="relative mx-auto mt-12 max-w-md md:mt-20 md:max-w-none">
           <div className="absolute inset-x-0 top-36 hidden xl:block">
-            <img
+            <Image
               className="mx-auto h-auto w-full max-w-xl object-contain"
               src="https://cdn.rareblocks.xyz/collection/clarity/images/how-it-works/2/line-pattern.png"
               alt="Line pattern"
+              width={600}
+              height={200}
             />
           </div>
 

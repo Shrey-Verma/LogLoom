@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { ArrowRight, Upload, X } from "lucide-react"
+import { ArrowRight,  X } from "lucide-react"
 import { useState } from "react"
 import { useSession } from "@/providers/session-provider"
 

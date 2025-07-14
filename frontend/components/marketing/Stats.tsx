@@ -1,4 +1,5 @@
 import { Button } from '../ui-old/button'
+import Image from 'next/image'
 
 export function Stats() {
   return (
@@ -6,18 +7,22 @@ export function Stats() {
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-center gap-y-10 md:grid-cols-2 md:gap-x-20">
           <div className="relative pl-16 pr-10 sm:pl-6 md:order-2 md:pl-0 xl:pr-0">
-            <img
+            <Image
               className="absolute -right-4 top-6 xl:-right-12"
               src="https://cdn.rareblocks.xyz/collection/celebration/images/features/3/dots-pattern.svg"
               alt="Dots pattern"
+              width={100}
+              height={100}
             />
 
             <div className="relative ml-auto max-w-xs">
               <div className="aspect-w-3 aspect-h-4 overflow-hidden">
-                <img
+                <Image
                   className="h-full w-full scale-150 object-cover"
                   src="https://cdn.rareblocks.xyz/collection/celebration/images/features/3/man-woman-discussing.jpg"
                   alt="Man and woman discussing"
+                  width={400}
+                  height={533}
                 />
               </div>
 

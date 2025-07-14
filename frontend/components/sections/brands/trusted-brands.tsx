@@ -1,5 +1,6 @@
 import { Container } from '../../ui-old/container'
 import { Section } from '../../ui-old/section'
+import Image from 'next/image'
 
 export function TrustedBrands() {
   const brands = [
@@ -31,11 +32,13 @@ export function TrustedBrands() {
 
           <div className="mt-10 grid grid-cols-1 items-center gap-y-6 sm:grid-cols-2 sm:gap-y-8 lg:grid-cols-4 lg:gap-x-8 xl:mt-0">
             {brands.map((brand) => (
-              <img
+              <Image
                 key={brand.name}
                 className="mx-auto h-9 w-auto object-contain"
                 src={brand.logo}
                 alt={brand.name}
+                width={100}
+                height={36}
               />
             ))}
           </div>
