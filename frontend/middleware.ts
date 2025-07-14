@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+/*import { NextRequest, NextResponse } from 'next/server'
 
 import { ROUTES } from '@/lib/routes'
 import { addContentSecurityPolicyToRes } from '@/utils/middleware/csp'
@@ -102,7 +102,7 @@ function getLocale(request: NextRequest): string | undefined {
   return locale;
 }
 */
-
+/*
 export function middleware(req: NextRequest) {  
 
   // // `/_next/` and `/api/` are ignored by the watcher, but we need to ignore files in `public` manually.
@@ -145,3 +145,4 @@ export const config = {
   // Matcher ignoring `/_next/`, `/api/`, and backend API routes like `/ai-summary`, `/health`, `/github`
   matcher: ["/((?!api|_next/static|_next/image|favicon.png|ai-summary|health|github).*)"],
 };
+*/
