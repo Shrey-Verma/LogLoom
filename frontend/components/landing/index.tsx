@@ -80,6 +80,7 @@ export default function ClientPage() {
               </svg>
             </div>
 
+
             <p className="font-serif text-fluid [--font-size-min:20] [--font-level:4] leading-none mb-6 text-white">
               What if product videos updated <span className="text-red-400">themselves</span>?
             </p>
