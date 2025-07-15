@@ -4,7 +4,7 @@ import Link from "next/link"
 
 export default function ClientPage() {
   return (
-    <div className="font-sans min-h-screen bg-gray-800">
+    <div className="font-sans min-h-screen">
     
       <div className="z-50 h-[var(--header-height)] sticky top-0 flex items-center justify-between px-[var(--gutter)]">
         <Link aria-label="Home" href="/">
@@ -80,10 +80,10 @@ export default function ClientPage() {
               </svg>
             </div>
 
-            <p className="font-serif text-fluid [--font-size-min:20] [--font-level:4] leading-none mb-6">
+            <p className="font-serif text-fluid [--font-size-min:20] [--font-level:4] leading-none mb-6 text-white">
               What if product videos updated <span className="text-red-400">themselves</span>?
             </p>
-            <p className="text-fluid [--font-level:0.6] leading-[1.25] font-[200] text-balance">
+            <p className="text-fluid [--font-level:0.6] leading-[1.25] font-[200] text-balance text-white font-semibold">
               Keep tutorials, docs, and onboarding content always fresh with AI that records, edits, and updates as your
               product evolves.
             </p>
