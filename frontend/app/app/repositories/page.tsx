@@ -101,7 +101,7 @@ export default function ProjectSelectionPage() {
   const handleSelectProject = (repository: Repository) => {
     // Navigate to project dashboard or PR list
     const [owner, repo] = repository.full_name.split('/')
-    router.push(`/en/app/repositories/${owner}/${repo}`)
+    router.push(`/app/repositories/${owner}/${repo}`)
   }
 
   const handleViewOnGitHub = (url: string) => {
@@ -121,7 +121,7 @@ export default function ProjectSelectionPage() {
 
     // Extract owner and repo from URL
     const [owner, repo] = publicRepoUrl.split('github.com/')[1].split('/')
-    router.push(`/en/app/repositories/${owner}/${repo}`)
+    router.push(`/app/repositories/${owner}/${repo}`)
   }
 
   if (loading) {
@@ -196,7 +196,7 @@ export default function ProjectSelectionPage() {
             <p className="text-gray-600 mb-4">
               No repositories are accessible through your GitHub App installation.
             </p>
-            <Button onClick={() => router.push('/en/app/github')} variant="outline">
+            <Button onClick={() => router.push('/app/github')} variant="outline">
               Back to GitHub Setup
             </Button>
           </CardContent>

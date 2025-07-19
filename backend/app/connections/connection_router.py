@@ -98,53 +98,7 @@ async def create_connection(
     return created_connection
 
 
-@router.put("/{connection_id}")
-async def update_connection(
-    connection_id: UUID,
-    connection_data: UserConnection,
-    current_user: UserAuthProfileDep,
-    connection_repo: ConnectionRepository = Depends(get_connection_repository),
-) -> UserConnection:
-    """Update an existing connection.
 
-    Args:
-        connection_id: The ID of the connection to update
-        connection_data: The updated connection data
-        current_user: The authenticated user
-        connection_repo: The connection repository dependency
-
-    Returns:
-        The updated connection
-
-    Raises:
-        HTTPException: If connection not found, user doesn't have access, or update fails
-
-    """
-    existing_connection = await connection_repo.get_connection(connection_id)
-
-    if not existing_connection:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
-
-    if existing_connection.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this connection"
-        )
-
-    update_data = connection_data.model_dump(exclude_unset=True)
-    if not update_data:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="No update data provided"
-        )
-
-    update_data["user_id"] = str(current_user.id)
-
-    updated_connection = await connection_repo.update_connection(connection_id, update_data)
-    if not updated_connection:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update connection"
-        )
-
-    return updated_connection
 
 
 @router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -339,20 +339,20 @@ export default function ProjectAISummaryPage() {
         
         // Prepare enhanced data for AI summary using commits
         enhancedSummaryData = {
-          readme: readmeData,
+        readme: readmeData,
           repository: detailedCommitData.repository,
           period_statistics: detailedCommitData.period_statistics,
-          week_data: {
-            title: week.title,
-            start_date: week.startDateISO,
-            end_date: week.endDateISO,
-            description: week.description,
-            details: week.details
-          },
+        week_data: {
+          title: week.title,
+          start_date: week.startDateISO,
+          end_date: week.endDateISO,
+          description: week.description,
+          details: week.details
+        },
           commits: detailedCommitData.commits,
-          context: {
-            week_id: week.id,
-            week_status: week.status,
+        context: {
+          week_id: week.id,
+          week_status: week.status,
             analysis_type: "detailed_weekly_commit_summary",
             total_commits_in_period: detailedCommitData.total_commits_found,
             fallback_reason: "no_prs_found"
@@ -378,8 +378,8 @@ export default function ProjectAISummaryPage() {
             week_status: week.status,
             analysis_type: "detailed_weekly_summary",
             total_prs_in_period: detailedPRData.total_prs_found
-          }
-        };
+        }
+      };
       }
       
       console.log('🧠 AI GENERATION: Calling OpenAI API with enhanced data and code diffs...');
@@ -494,7 +494,7 @@ export default function ProjectAISummaryPage() {
               data_source: enhancedSummaryData.detailed_prs ? "pull_requests" : "commits",
               prs_analyzed: enhancedSummaryData.context.total_prs_in_period || 0,
               commits_analyzed: enhancedSummaryData.context.total_commits_in_period || 0,
-              has_code_diffs: true,
+              has_code_diffs: false,
               has_pr_comments: enhancedSummaryData.detailed_prs ? enhancedSummaryData.detailed_prs.some((pr: PullRequest) => pr.comments && pr.comments > 0) : false,
               fallback_reason: enhancedSummaryData.context.fallback_reason || null,
               token_usage: aiSummary.token_usage || {},
@@ -605,7 +605,7 @@ export default function ProjectAISummaryPage() {
         <div className="mb-8">
           <Button 
             variant="ghost" 
-            onClick={() => router.push(`/en/app/repositories/${owner}/${repo}`)}
+            onClick={() => router.push(`/app/repositories/${owner}/${repo}`)}
             className="mb-4"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -623,7 +623,7 @@ export default function ProjectAISummaryPage() {
         <div className="mb-8">
           <Button 
             variant="ghost" 
-            onClick={() => router.push(`/en/app/repositories/${owner}/${repo}`)}
+            onClick={() => router.push(`/app/repositories/${owner}/${repo}`)}
             className="mb-4"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -638,16 +638,16 @@ export default function ProjectAISummaryPage() {
   const weeksData = generateWeeksData(projectData);
 
   return (
-    <div className="container mx-auto py-10">
-      <div className="mb-8">
-        <Button 
-          variant="ghost" 
-          onClick={() => router.push(`/en/app/repositories/${owner}/${repo}`)}
-          className="mb-4"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Project
-        </Button>
+          <div className="container mx-auto py-10">
+        <div className="mb-8">
+          <Button 
+            variant="ghost" 
+            onClick={() => router.push(`/app/repositories/${owner}/${repo}`)}
+            className="mb-4"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Project
+          </Button>
         
         <div className="flex items-start justify-between">
           <div>

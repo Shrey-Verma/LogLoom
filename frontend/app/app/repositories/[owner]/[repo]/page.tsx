@@ -106,11 +106,11 @@ export default function ProjectDetailPage() {
       } else {
         const error = await response.json()
         console.error('Failed to fetch project details:', error)
-        router.push('/en/app/repositories?error=' + encodeURIComponent(error.detail || 'Failed to fetch repository details'))
+        router.push('/app/repositories?error=' + encodeURIComponent(error.detail || 'Failed to fetch repository details'))
       }
     } catch (err) {
       console.error('Error fetching project details:', err)
-      router.push('/en/app/repositories?error=' + encodeURIComponent('Network error while fetching repository details'))
+              router.push('/app/repositories?error=' + encodeURIComponent('Network error while fetching repository details'))
     } finally {
       setLoading(false)
     }
@@ -121,7 +121,7 @@ export default function ProjectDetailPage() {
   }, [fetchProjectDetails])
 
   const handleAnalyzeProject = () => {
-    router.push(`/en/app/ai-summary/${owner}/${repo}`)
+            router.push(`/app/ai-summary/${owner}/${repo}`)
   }
 
   const formatDate = (dateString: string) => {
@@ -211,10 +211,6 @@ export default function ProjectDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => router.push(`/en/app/repositories/${owner}/${repo}/codediff`)}>
-              <GitPullRequest className="h-4 w-4 mr-2" />
-              View Code Changes
-            </Button>
             <Button variant="outline" onClick={() => window.open(repository.html_url, '_blank')}>
               <ExternalLink className="h-4 w-4 mr-2" />
               View on GitHub

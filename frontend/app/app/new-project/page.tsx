@@ -49,7 +49,7 @@ export default function CreateProjectPage() {
       alert(error instanceof Error ? error.message : "An unexpected error occurred while saving the project.");
       return;
     }
-    router.push("/en/app/github")
+    router.push("/app/github")
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

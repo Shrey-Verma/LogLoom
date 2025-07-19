@@ -1,5 +1,5 @@
 import { Connection } from '@/domains/connection/types'
-import { get, post, put } from '@/domains/base/service/api-calls'
+import { get, post } from '@/domains/base/service/api-calls'
 import { v4 as uuidv4 } from 'uuid'
 import { Session } from '@supabase/supabase-js'
 
@@ -34,7 +34,3 @@ export const createConnection = async (connectionData: Omit<Connection, 'id'>, s
   return response
 }
 
-export const updateConnection = async (connectionId: string, connectionData: Partial<Connection>, session: Session): Promise<Connection> => {
-  const response = await put<Connection>(`/connections/${connectionId}`, { body: connectionData, session }, {})
-  return response
-}

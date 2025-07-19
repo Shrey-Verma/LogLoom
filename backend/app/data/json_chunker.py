@@ -33,8 +33,6 @@ class ChunkType(Enum):
     PR_METADATA = "pr_metadata"
     PR_DESCRIPTION = "pr_description"
     PR_COMMENTS = "pr_comments"
-    CODE_DIFF = "code_diff"
-    FILE_CHANGES = "file_changes"
     COMMIT_METADATA = "commit_metadata"
     COMMIT_MESSAGE = "commit_message"
     STATISTICS = "statistics"
@@ -175,15 +173,7 @@ class JSONChunker:
         stats_chunks = self._extract_statistics(data)
         chunks.extend(stats_chunks)
 
-        # Process PRs if present
-        if "detailed_prs" in data:
-            pr_chunks = self._chunk_pull_requests(data["detailed_prs"], data)
-            chunks.extend(pr_chunks)
 
-        # Process commits if present
-        if "commits" in data:
-            commit_chunks = self._chunk_commits(data["commits"], data)
-            chunks.extend(commit_chunks)
 
         # Update chunk relationships and indices
         self._update_chunk_relationships(chunks)
@@ -305,9 +295,7 @@ class JSONChunker:
             comment_chunks = self._create_pr_comment_chunks(pr, repo_info, week_data)
             chunks.extend(comment_chunks)
 
-            # 4. File changes chunks
-            file_chunks = self._create_file_change_chunks(pr, repo_info, week_data)
-            chunks.extend(file_chunks)
+
 
         return chunks
 
@@ -334,9 +322,7 @@ class JSONChunker:
             if commit_message:
                 chunks.append(commit_message)
 
-            # 3. File changes chunks
-            file_chunks = self._create_commit_file_chunks(commit, repo_info, week_data)
-            chunks.extend(file_chunks)
+
 
         return chunks
 
@@ -462,57 +448,7 @@ class JSONChunker:
 
         return chunks
 
-    def _create_file_change_chunks(
-        self, pr: dict[str, Any], repo_info: dict[str, Any], week_data: dict[str, Any]
-    ) -> list[SemanticChunk]:
-        """Create chunks for file changes and code diffs."""
-        chunks = []
-        files = pr.get("files", [])
 
-        for file_data in files:
-            filename = file_data.get("filename", "unknown")
-            status = file_data.get("status", "unknown")
-            patch = file_data.get("patch", "")
-
-            # Create file change summary
-            content = f"""File Change in PR #{pr.get("number")}: {filename}
-
-**Status:** {status}
-**Additions:** +{file_data.get("additions", 0)}
-**Deletions:** -{file_data.get("deletions", 0)}
-**Changes:** {file_data.get("changes", 0)}
-
-**Code Diff:**
-```
-{patch[:1500] if patch else "No diff available"}
-```"""
-
-            # Detect programming language
-            language = self._detect_language(filename)
-            has_code = bool(patch)
-
-            metadata = ChunkMetadata(
-                chunk_id=f"pr_{pr.get('number')}_file_{filename.replace('/', '_').replace('.', '_')}",
-                chunk_type=ChunkType.CODE_DIFF,
-                repository_owner=repo_info.get("owner", "unknown"),
-                repository_name=repo_info.get("name", "unknown"),
-                repository_full_name=repo_info.get("full_name", "unknown"),
-                pr_number=pr.get("number"),
-                file_path=filename,
-                author=pr.get("author"),
-                has_code=has_code,
-                language=language,
-                period_start=week_data.get("start_date"),
-                period_end=week_data.get("end_date"),
-                week_id=week_data.get("title"),
-                priority=3 if has_code else 2,
-                tags=["pr", "file", "diff", "code"] if has_code else ["pr", "file", "change"],
-            )
-            metadata.chunk_size = len(content)
-
-            chunks.append(SemanticChunk(content=content, metadata=metadata))
-
-        return chunks
 
     def _create_commit_metadata_chunk(
         self, commit: dict[str, Any], repo_info: dict[str, Any], week_data: dict[str, Any]
@@ -584,58 +520,7 @@ class JSONChunker:
 
         return SemanticChunk(content=content, metadata=metadata)
 
-    def _create_commit_file_chunks(
-        self, commit: dict[str, Any], repo_info: dict[str, Any], week_data: dict[str, Any]
-    ) -> list[SemanticChunk]:
-        """Create chunks for commit file changes."""
-        chunks = []
-        files = commit.get("files", [])
 
-        for file_data in files:
-            filename = file_data.get("filename", "unknown")
-            patch = file_data.get("patch", "")
-
-            content = f"""File Change in Commit {commit.get("sha", "unknown")[:8]}: {filename}
-
-**Status:** {file_data.get("status", "unknown")}
-**Additions:** +{file_data.get("additions", 0)}
-**Deletions:** -{file_data.get("deletions", 0)}
-
-**Code Diff:**
-```
-{patch[:1500] if patch else "No diff available"}
-```"""
-
-            language = self._detect_language(filename)
-            has_code = bool(patch)
-
-            metadata = ChunkMetadata(
-                chunk_id=(
-                    f"commit_{commit.get('sha', 'unknown')[:8]}_file_"
-                    f"{filename.replace('/', '_').replace('.', '_')}"
-                ),
-                chunk_type=ChunkType.CODE_DIFF,
-                repository_owner=repo_info.get("owner", "unknown"),
-                repository_name=repo_info.get("name", "unknown"),
-                repository_full_name=repo_info.get("full_name", "unknown"),
-                commit_sha=commit.get("sha"),
-                file_path=filename,
-                author=commit.get("author", {}).get("name"),
-                has_code=has_code,
-                language=language,
-                period_start=week_data.get("start_date"),
-                period_end=week_data.get("end_date"),
-                week_id=week_data.get("title"),
-                priority=3 if has_code else 2,
-                tags=["commit", "file", "diff", "code"]
-                if has_code
-                else ["commit", "file", "change"],
-            )
-            metadata.chunk_size = len(content)
-
-            chunks.append(SemanticChunk(content=content, metadata=metadata))
-
-        return chunks
 
     def _format_repository_overview(self, repo_data: dict[str, Any]) -> str:
         """Format repository information into readable text."""

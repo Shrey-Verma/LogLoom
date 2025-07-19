@@ -285,8 +285,6 @@ async def store_chunks_in_vector_db(data: dict[str, Any]) -> dict[str, Any]:
     Expected data structure:
     {
         "repository": {...},
-        "period_statistics": {...},
-        "detailed_prs": [...] or "commits": [...],
         "week_data": {...},
         "context": {...}
     }
@@ -335,7 +333,7 @@ async def search_vector_chunks(
     - query: Search query text
     - limit: Maximum number of results (default: 10)
     - repository: Filter by repository (e.g., "owner/repo")
-    - chunk_types: Filter by chunk types (e.g., ["pr_metadata", "code_diff"])
+    - chunk_types: Filter by chunk types (e.g., ["pr_metadata", "pr_description"])
     - authors: Filter by authors (e.g., ["alice", "bob"])
     - has_code: Filter by whether chunk contains code (true/false)
     - min_priority: Filter by minimum priority level (1-5)
@@ -460,7 +458,7 @@ async def generate_rag_enhanced_summary(
         "search_limit": 5,     // Number of chunks to retrieve
         "chunk_filters": {     // Optional filters for search
             "repository": "owner/repo",
-            "chunk_types": ["pr_metadata", "code_diff"],
+            "chunk_types": ["pr_metadata", "pr_description"],
             "min_priority": 3
         }
     }

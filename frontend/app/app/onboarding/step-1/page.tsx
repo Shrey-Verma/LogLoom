@@ -23,7 +23,7 @@ export default function CreateProjectPage() {
     try {
       // TODO: Save project details to backend
       // For now, redirecting to the next step (e.g., GitHub connection)
-      redirect("/en/app/github")
+      redirect("/app/github")
     } catch (error) {
       console.error(error)
     } finally {
