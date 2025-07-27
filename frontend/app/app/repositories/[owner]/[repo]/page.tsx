@@ -211,6 +211,13 @@ export default function ProjectDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => router.push(`/app/repositories/${owner}/${repo}/codediff`)}
+            >
+              <GitPullRequest className="h-4 w-4 mr-2" />
+              View Code Diffs
+            </Button>
             <Button variant="outline" onClick={() => window.open(repository.html_url, '_blank')}>
               <ExternalLink className="h-4 w-4 mr-2" />
               View on GitHub

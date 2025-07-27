@@ -161,8 +161,6 @@ class ConnectionRepository:
             logger.error("Error creating connection: %s", str(e))
             return None
 
-
-
     async def delete_connection(self, connection_id: UUID) -> bool:
         """Delete a connection from the Supabase table.
 

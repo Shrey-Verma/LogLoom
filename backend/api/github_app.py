@@ -254,9 +254,6 @@ async def get_installation_repository_details(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
-
-
-
 @router.get("/repositories/{owner}/{repo}/readme/process")
 async def process_repository_readme(
     current_user: UserAuthProfileDep,

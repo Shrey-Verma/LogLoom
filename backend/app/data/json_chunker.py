@@ -173,8 +173,6 @@ class JSONChunker:
         stats_chunks = self._extract_statistics(data)
         chunks.extend(stats_chunks)
 
-
-
         # Update chunk relationships and indices
         self._update_chunk_relationships(chunks)
 
@@ -295,8 +293,6 @@ class JSONChunker:
             comment_chunks = self._create_pr_comment_chunks(pr, repo_info, week_data)
             chunks.extend(comment_chunks)
 
-
-
         return chunks
 
     def _chunk_commits(
@@ -321,8 +317,6 @@ class JSONChunker:
             commit_message = self._create_commit_message_chunk(commit, repo_info, week_data)
             if commit_message:
                 chunks.append(commit_message)
-
-
 
         return chunks
 
@@ -448,8 +442,6 @@ class JSONChunker:
 
         return chunks
 
-
-
     def _create_commit_metadata_chunk(
         self, commit: dict[str, Any], repo_info: dict[str, Any], week_data: dict[str, Any]
     ) -> SemanticChunk | None:
@@ -519,8 +511,6 @@ class JSONChunker:
         metadata.chunk_size = len(content)
 
         return SemanticChunk(content=content, metadata=metadata)
-
-
 
     def _format_repository_overview(self, repo_data: dict[str, Any]) -> str:
         """Format repository information into readable text."""

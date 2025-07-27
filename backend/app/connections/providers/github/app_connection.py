@@ -1,8 +1,10 @@
 import base64
 import binascii
+import contextlib
 import logging
 import time
 from pathlib import Path
+from types import TracebackType
 from typing import Self
 
 import jwt
@@ -28,6 +30,21 @@ class GithubAppConnection(BaseModel):
     installation_id: str | None = None
 
     _session: requests.Session | None = PrivateAttr(default=None)
+
+    def __enter__(self) -> Self:
+        """Context manager entry."""
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        _exc_tb: TracebackType | None,
+    ) -> None:
+        """Context manager exit with cleanup."""
+        if hasattr(self, "_session") and self._session:
+            with contextlib.suppress(Exception):
+                self._session.close()
 
     @classmethod
     def create_jwt_token(cls) -> str:
@@ -126,6 +143,12 @@ class GithubAppConnection(BaseModel):
                 }
             )
         return self._session
+
+    def __del__(self) -> None:
+        """Cleanup method to close the session when the object is destroyed."""
+        if hasattr(self, "_session") and self._session:
+            with contextlib.suppress(Exception):
+                self._session.close()
 
     def list_repositories(self) -> list[GitRepository]:
         """List repositories accessible to the GitHub App installation."""

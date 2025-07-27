@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from api.code_diffs import router as code_diffs_router
 from api.events import lifespan
 from api.github_app import router as github_app_router
 from api.main_app import router as main_app_router
@@ -32,6 +33,7 @@ def create_app() -> FastAPI:
     app.include_router(connection_router)
     app.include_router(github_app_router)
     app.include_router(main_app_router)
+    app.include_router(code_diffs_router)
     app.include_router(user_router)
     app.include_router(project_router)
     return app

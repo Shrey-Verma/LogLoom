@@ -1,5 +1,5 @@
 from dotenv import load_dotenv
-from pydantic import Field
+from pydantic import Field, ConfigDict
 from pydantic_settings import BaseSettings
 
 load_dotenv()
@@ -26,8 +26,7 @@ class Settings(BaseSettings):
     weaviate_timeout: int = Field(default=60, description="Weaviate connection timeout")
     weaviate_batch_size: int = Field(default=100, description="Weaviate batch size for operations")
 
-    class Config:
-        env_file = ".env"
+    model_config = ConfigDict(env_file=".env")
 
 
 settings = Settings()  # type: ignore

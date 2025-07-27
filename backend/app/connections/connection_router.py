@@ -98,9 +98,6 @@ async def create_connection(
     return created_connection
 
 
-
-
-
 @router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_connection(
     connection_id: UUID,
