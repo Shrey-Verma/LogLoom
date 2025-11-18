@@ -2,11 +2,12 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 
 from app.auth.authenticate import authenticate
 from app.auth.user_profile import UserAuthProfileDep
+from app.code_diffs.code_diff_repository import CodeDiffRepository
 from app.connections.connection_repository import ConnectionRepository
 from app.connections.dependencies import get_connection_repository
 from app.connections.models import UserConnection
@@ -250,6 +251,75 @@ async def get_installation_repository_details(
             repo,
             installation_id,
             e,
+        )
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@router.get("/repositories/{owner}/{repo}/prs/detailed")
+async def get_detailed_prs_for_changelog(
+    owner: str,
+    repo: str,
+    current_user: UserAuthProfileDep,
+    start_date: str = Query(..., description="Start date in ISO format (e.g., 2024-01-01T00:00:00Z)"),
+    end_date: str = Query(..., description="End date in ISO format (e.g., 2024-01-31T23:59:59Z)"),
+    connection_repo: ConnectionRepository = Depends(get_connection_repository),
+    branch: str | None = Query(None, description="Branch name for commit fallback (defaults to repository default branch)"),
+) -> dict[str, Any]:
+    """Get detailed PR information with code diffs, comments, and reviews for merged PRs.
+
+    If no merged PRs exist in the date range, falls back to fetching commits and their diffs.
+    This endpoint is designed for automated changelog generation.
+
+    Query parameters:
+    - start_date: Start date in ISO format (e.g., 2024-01-01T00:00:00Z)
+    - end_date: End date in ISO format (e.g., 2024-01-31T23:59:59Z)
+    - branch: Branch name for commit fallback (default: "main")
+    """
+    try:
+        # Parse date strings
+        try:
+            start_dt = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
+            end_dt = datetime.fromisoformat(end_date.replace("Z", "+00:00"))
+        except ValueError as e:
+            raise HTTPException(
+                status_code=400, detail=f"Invalid date format: {e}. Use ISO format (e.g., 2024-01-01T00:00:00Z)"
+            ) from e
+
+        # Validate date range
+        if start_dt >= end_dt:
+            raise HTTPException(
+                status_code=400, detail="start_date must be before end_date"
+            )
+
+        # Get GitHub connection
+        connection = await _get_default_installation_id(connection_repo, current_user)
+        github_connection = GithubAppConnection.from_installation_id(
+            connection.provider_data["installation_id"]
+        )
+
+        # Get repository to determine default branch if not provided
+        repository = github_connection.get_repository(owner, repo)
+        # Use provided branch or fall back to repository default branch
+        default_branch = branch if branch else repository.default_branch
+
+        # Get detailed PRs or commits
+        code_diff_repo = CodeDiffRepository()
+        result = code_diff_repo.get_detailed_prs_for_changelog(
+            owner=owner,
+            repo=repo,
+            github_connection=github_connection,
+            start_date=start_dt,
+            end_date=end_dt,
+            branch=default_branch,
+        )
+
+        return result.model_dump()
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            "Error getting detailed PRs for changelog for %s/%s: %s", owner, repo, e
         )
         raise HTTPException(status_code=500, detail=str(e)) from e
 

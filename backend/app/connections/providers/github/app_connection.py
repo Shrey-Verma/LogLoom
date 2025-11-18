@@ -503,6 +503,9 @@ class GithubAppConnection(BaseModel):
         response.raise_for_status()
         readme_data = response.json()
 
+        if readme_data.get("content") is None:
+            return None
+
         # Safely decode the base64 content
         content_b64 = readme_data.get("content", "")
         if not content_b64:

@@ -7,17 +7,17 @@ import { createUser } from '@/domains/user/user-service';
 export async function GET(request: NextRequest) {
   // The `/auth/callback` route is required for the server-side auth flow implemented
   // by the `@supabase/ssr` package. It exchanges an auth code for the user's session.
+  const requestUrl = new URL(request.url);
   try {
-    const requestUrl = new URL(request.url);
     const code = requestUrl.searchParams.get('code');  
     let has_onboarded = true
 
     if (code) {
       const supabase = await createClient();
       const {  error } = await supabase.auth.exchangeCodeForSession(code);        
-      const { data: session } = await supabase.auth.getSession()
+      const { data: { session } } = await supabase.auth.getSession()
       
-      await createUser(session?.session)    
+      await createUser(session)    
       has_onboarded = false
       
       if (error) {
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     console.error(error)
     return NextResponse.redirect(
       getErrorRedirect(
-        `${request.url}/signin`,
+        `${requestUrl.origin}/signin`,
         'UnexpectedError',
         "An unexpected error occurred. Please try again."
       )

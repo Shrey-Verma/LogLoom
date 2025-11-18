@@ -123,3 +123,95 @@ class CodeDiffResponse(BaseModel):
     processing_info: dict[str, Any]
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PRComment(BaseModel):
+    """Model representing a PR comment."""
+
+    id: int
+    body: str | None = None  # Can be None for deleted comments
+    user: dict[str, Any]
+    created_at: datetime
+    updated_at: datetime | None = None
+    html_url: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PRReview(BaseModel):
+    """Model representing a PR review."""
+
+    id: int
+    body: str | None = None
+    state: str  # APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED, PENDING
+    user: dict[str, Any]
+    submitted_at: datetime | None = None
+    html_url: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DetailedPullRequestResponse(BaseModel):
+    """Model representing a detailed pull request with code diffs, comments, and reviews."""
+
+    pr_number: int
+    pr_title: str
+    pr_state: str
+    pr_created_at: datetime
+    pr_updated_at: datetime
+    pr_merged_at: datetime | None = None
+    pr_author: str
+    pr_html_url: str
+    pr_body: str | None = None
+    total_files_changed: int
+    total_additions: int
+    total_deletions: int
+    files: list[CodeDiffFile]
+    comments: list[PRComment]
+    reviews: list[PRReview]
+    commits: list[dict[str, Any]] | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CommitDiffFile(BaseModel):
+    """Model representing a file change in a commit."""
+
+    filename: str
+    status: str  # added, removed, modified, renamed
+    additions: int
+    deletions: int
+    changes: int
+    patch: str | None = None
+    previous_filename: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CommitDiffResponse(BaseModel):
+    """Model representing a commit with its code diffs."""
+
+    sha: str
+    message: str
+    author: dict[str, Any]
+    committer: dict[str, Any]
+    date: datetime
+    html_url: str
+    files: list[CommitDiffFile]
+    stats: dict[str, Any] | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DetailedPRsResponse(BaseModel):
+    """Model representing the response for detailed PRs endpoint."""
+
+    source_type: str  # "pull_requests" or "commits"
+    start_date: datetime
+    end_date: datetime
+    pull_requests: list[DetailedPullRequestResponse] | None = None
+    commits: list[CommitDiffResponse] | None = None
+    total_count: int
+    processing_info: dict[str, Any] | None = None
+
+    model_config = ConfigDict(from_attributes=True)

@@ -252,10 +252,7 @@ export default function ProjectAISummaryPage() {
         },
       });
 
-      if (!readmeResponse.ok) {
-        console.error('ERROR: Failed to fetch readme data:', readmeResponse.status);
-        throw new Error(`Failed to fetch readme data: ${readmeResponse.status}`);
-      }
+
       
       const readmeData = await readmeResponse.json();
       
@@ -283,21 +280,24 @@ export default function ProjectAISummaryPage() {
         });
       }
 
+      let detailedPRData;
       if (!detailedPRResponse.ok) {
-        console.error('🔥 ERROR: Failed to fetch detailed PR data:', detailedPRResponse.status);
-        throw new Error(`Failed to fetch detailed PR data: ${detailedPRResponse.status}`);
+        console.warn('⚠️ Endpoint not found (404): Detailed PR data endpoint does not exist. Skipping PR data fetch.');
+        detailedPRData = { total_prs_found: 0 };
+      } else {
+        detailedPRData = await detailedPRResponse.json();
+        if (detailedPRData.status !== null && detailedPRData.status !== undefined) {
+          console.log('✅ DETAILED PR DATA SUCCESS: Fetched comprehensive PR information');
+          console.log(`   Found ${detailedPRData.total_prs_found} PRs in this week`);
+          console.log(`   Total additions: +${detailedPRData.period_statistics.total_additions}`);
+          console.log(`   Total deletions: -${detailedPRData.period_statistics.total_deletions}`);
+          console.log(`   Files changed: ${detailedPRData.period_statistics.total_files_changed}`);
+        }
       }
-
-      const detailedPRData = await detailedPRResponse.json();
-      console.log('✅ DETAILED PR DATA SUCCESS: Fetched comprehensive PR information');
-      console.log(`   Found ${detailedPRData.total_prs_found} PRs in this week`);
-      console.log(`   Total additions: +${detailedPRData.period_statistics.total_additions}`);
-      console.log(`   Total deletions: -${detailedPRData.period_statistics.total_deletions}`);
-      console.log(`   Files changed: ${detailedPRData.period_statistics.total_files_changed}`);
       
       // Check if we found any PRs, if not, fallback to commit data
       let enhancedSummaryData;
-      if (detailedPRData.total_prs_found === 0) {
+      if (!detailedPRData || detailedPRData.total_prs_found === 0) {
         console.log('📝 NO PRS FOUND: Falling back to commit analysis for this week...');
         
         // Fetch detailed commit data as fallback

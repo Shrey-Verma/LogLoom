@@ -6,13 +6,36 @@ from app.code_diffs.hybrid_processor import HybridCodeDiffProcessor
 from app.code_diffs.models import (
     CodeDiffFilters,
     CodeDiffResponse,
+    CommitDiffFile,
+    CommitDiffResponse,
+    DetailedPRsResponse,
+    DetailedPullRequestResponse,
     PaginatedCodeDiffsResponse,
+    PRComment,
+    PRReview,
     PullRequestDiff,
     PullRequestResponse,
 )
 from app.connections.providers.github.app_connection import GithubAppConnection
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_github_date(date_str: str | None) -> datetime | None:
+    """Parse a GitHub API date string to datetime object.
+
+    GitHub API returns dates in ISO 8601 format, typically ending with 'Z' or timezone offset.
+    """
+    if not date_str:
+        return None
+
+    try:
+        # Replace 'Z' with '+00:00' for timezone-aware parsing
+        normalized = date_str.replace("Z", "+00:00")
+        return datetime.fromisoformat(normalized)
+    except (ValueError, AttributeError) as e:
+        logger.warning("Failed to parse GitHub date '%s': %s", date_str, e)
+        return None
 
 
 class CodeDiffRepository:
@@ -220,3 +243,342 @@ class CodeDiffRepository:
             filtered_prs = [pr for pr in filtered_prs if pr.deletions >= filters.min_deletions]
 
         return filtered_prs
+
+    def get_detailed_pr_with_diffs(
+        self,
+        owner: str,
+        repo: str,
+        pr_number: int,
+        github_connection: GithubAppConnection,
+    ) -> DetailedPullRequestResponse:
+        """Get detailed PR with code diffs, comments, and reviews."""
+        try:
+            logger.info("Getting detailed PR data for #%s in %s/%s", pr_number, owner, repo)
+
+            with github_connection:
+                pr = github_connection.get_pull_request(owner, repo, pr_number)
+
+                # Get code diffs
+                files = self.processor.process_pull_request_files(
+                    owner, repo, pr_number, github_connection
+                )
+
+                # Get comments
+                comments_data = github_connection.get_pull_request_comments(owner, repo, pr_number)
+                comments = []
+                for comment in comments_data:
+                    created_at = _parse_github_date(comment.get("created_at"))
+                    if not created_at:
+                        logger.warning("Skipping comment %s due to invalid created_at", comment.get("id"))
+                        continue
+
+                    # Skip if comment has no ID (shouldn't happen, but safety check)
+                    comment_id = comment.get("id")
+                    if not comment_id:
+                        logger.warning("Skipping comment without ID")
+                        continue
+
+                    # Ensure user exists (should always be present, but safety check)
+                    user_data = comment.get("user")
+                    if not user_data:
+                        logger.warning("Skipping comment %s without user data", comment_id)
+                        continue
+
+                    comments.append(
+                        PRComment(
+                            id=comment_id,
+                            body=comment.get("body"),  # Can be None for deleted comments
+                            user=user_data,
+                            created_at=created_at,
+                            updated_at=_parse_github_date(comment.get("updated_at")),
+                            html_url=comment.get("html_url"),
+                        )
+                    )
+
+                # Get reviews
+                reviews_data = github_connection.get_pull_request_reviews(owner, repo, pr_number)
+                reviews = []
+                for review in reviews_data:
+                    review_id = review.get("id")
+                    if not review_id:
+                        logger.warning("Skipping review without ID")
+                        continue
+
+                    user_data = review.get("user")
+                    if not user_data:
+                        logger.warning("Skipping review %s without user data", review_id)
+                        continue
+
+                    reviews.append(
+                        PRReview(
+                            id=review_id,
+                            body=review.get("body"),
+                            state=review.get("state", ""),
+                            user=user_data,
+                            submitted_at=_parse_github_date(review.get("submitted_at")),
+                            html_url=review.get("html_url"),
+                        )
+                    )
+
+                # Get commits (optional, for reference)
+                commits_data = github_connection.get_pull_request_commits(owner, repo, pr_number)
+
+                return DetailedPullRequestResponse(
+                    pr_number=pr.number,
+                    pr_title=pr.title,
+                    pr_state=pr.state,
+                    pr_created_at=pr.created_at,
+                    pr_updated_at=pr.updated_at,
+                    pr_merged_at=pr.merged_at,
+                    pr_author=pr.user.login,
+                    pr_html_url=pr.html_url,
+                    pr_body=pr.body,
+                    total_files_changed=pr.changed_files,
+                    total_additions=pr.additions,
+                    total_deletions=pr.deletions,
+                    files=files,
+                    comments=comments,
+                    reviews=reviews,
+                    commits=commits_data,
+                )
+
+        except Exception as e:
+            logger.error(
+                "Error getting detailed PR data for %s/%s#%s: %s", owner, repo, pr_number, e
+            )
+            raise
+
+    def get_merged_prs_by_date_range(
+        self,
+        owner: str,
+        repo: str,
+        github_connection: GithubAppConnection,
+        start_date: datetime,
+        end_date: datetime,
+    ) -> list:
+        """Get merged PRs filtered by merge date within the specified range."""
+        try:
+            logger.info(
+                "Getting merged PRs for %s/%s between %s and %s",
+                owner,
+                repo,
+                start_date.isoformat(),
+                end_date.isoformat(),
+            )
+
+            # Get all closed PRs (merged PRs are closed)
+            all_prs = github_connection.list_pull_requests(owner, repo, state="closed")
+
+            # Filter for merged PRs within date range
+            merged_prs = [
+                pr
+                for pr in all_prs
+                if pr.merged_at
+                and pr.merged_at >= start_date
+                and pr.merged_at <= end_date
+            ]
+
+            logger.info(
+                "Found %s merged PRs in date range for %s/%s", len(merged_prs), owner, repo
+            )
+            return merged_prs
+
+        except Exception as e:
+            logger.error(
+                "Error getting merged PRs by date range for %s/%s: %s", owner, repo, e
+            )
+            raise
+
+    def get_commits_with_diffs_by_date_range(
+        self,
+        owner: str,
+        repo: str,
+        github_connection: GithubAppConnection,
+        start_date: datetime,
+        end_date: datetime,
+        branch: str = "main",
+    ) -> list[CommitDiffResponse]:
+        """Get commits with diffs when no PRs exist in the date range."""
+        try:
+            logger.info(
+                "Getting commits with diffs for %s/%s between %s and %s on branch %s",
+                owner,
+                repo,
+                start_date.isoformat(),
+                end_date.isoformat(),
+                branch,
+            )
+
+            # Get commits by date range
+            # GitHub API expects ISO 8601 format with 'Z' suffix (e.g., "2024-01-01T00:00:00Z")
+            # Convert datetime to UTC and format as ISO with Z suffix
+            if start_date.tzinfo is None:
+                # If naive datetime, assume it's already UTC and add timezone info
+                start_dt_utc = start_date.replace(tzinfo=UTC)
+            else:
+                # If timezone-aware, convert to UTC
+                start_dt_utc = start_date.astimezone(UTC)
+            
+            if end_date.tzinfo is None:
+                # If naive datetime, assume it's already UTC and add timezone info
+                end_dt_utc = end_date.replace(tzinfo=UTC)
+            else:
+                # If timezone-aware, convert to UTC
+                end_dt_utc = end_date.astimezone(UTC)
+            
+            start_date_str = start_dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            end_date_str = end_dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            
+            commits_data = github_connection.get_commits_by_date_range(
+                owner, repo, branch, start_date_str, end_date_str
+            )
+
+            commit_responses = []
+            for commit_data in commits_data:
+                try:
+                    commit_sha = commit_data.get("sha")
+                    if not commit_sha:
+                        continue
+
+                    # Get detailed commit with diffs
+                    commit_details = github_connection.get_commit_details(owner, repo, commit_sha)
+
+                    # Process files
+                    files_data = commit_details.get("files", [])
+                    files = [
+                        CommitDiffFile(
+                            filename=file.get("filename", ""),
+                            status=file.get("status", ""),
+                            additions=file.get("additions", 0),
+                            deletions=file.get("deletions", 0),
+                            changes=file.get("changes", 0),
+                            patch=file.get("patch", "")[:1500] if file.get("patch") else None,
+                            previous_filename=file.get("previous_filename"),
+                        )
+                        for file in files_data
+                    ]
+
+                    commit_info = commit_details.get("commit", {})
+                    author_date = _parse_github_date(
+                        commit_info.get("author", {}).get("date")
+                    )
+                    if not author_date:
+                        logger.warning("Skipping commit %s due to invalid author date", commit_sha)
+                        continue
+
+                    # Get html_url from commit_data (list response) or commit_details
+                    html_url = commit_data.get("html_url") or commit_details.get("html_url", "")
+                    
+                    commit_response = CommitDiffResponse(
+                        sha=commit_sha,
+                        message=commit_info.get("message", ""),
+                        author=commit_info.get("author", {}),
+                        committer=commit_info.get("committer", {}),
+                        date=author_date,
+                        html_url=html_url,
+                        files=files,
+                        stats=commit_details.get("stats"),
+                    )
+                    commit_responses.append(commit_response)
+
+                except Exception as e:
+                    logger.warning("Error processing commit %s: %s", commit_data.get("sha"), e)
+                    continue
+
+            logger.info(
+                "Processed %s commits with diffs for %s/%s",
+                len(commit_responses),
+                owner,
+                repo,
+            )
+            return commit_responses
+
+        except Exception as e:
+            logger.error(
+                "Error getting commits with diffs by date range for %s/%s: %s", owner, repo, e
+            )
+            raise
+
+    def get_detailed_prs_for_changelog(
+        self,
+        owner: str,
+        repo: str,
+        github_connection: GithubAppConnection,
+        start_date: datetime,
+        end_date: datetime,
+        branch: str = "main",
+    ) -> DetailedPRsResponse:
+        """Main method that handles PR vs commit logic for changelog generation."""
+        try:
+            logger.info(
+                "Getting detailed PRs/commits for changelog: %s/%s between %s and %s",
+                owner,
+                repo,
+                start_date.isoformat(),
+                end_date.isoformat(),
+            )
+
+            # First, try to get merged PRs in the date range
+            merged_prs = self.get_merged_prs_by_date_range(
+                owner, repo, github_connection, start_date, end_date
+            )
+
+            if merged_prs:
+                # Process each merged PR to get detailed information
+                detailed_prs = []
+                for pr in merged_prs:
+                    try:
+                        detailed_pr = self.get_detailed_pr_with_diffs(
+                            owner, repo, pr.number, github_connection
+                        )
+                        detailed_prs.append(detailed_pr)
+                    except Exception as e:
+                        logger.warning("Error getting detailed PR #%s: %s", pr.number, e)
+                        continue
+
+                logger.info(
+                    "Returning %s detailed PRs for %s/%s", len(detailed_prs), owner, repo
+                )
+
+                return DetailedPRsResponse(
+                    source_type="pull_requests",
+                    start_date=start_date,
+                    end_date=end_date,
+                    pull_requests=detailed_prs,
+                    commits=None,
+                    total_count=len(detailed_prs),
+                    processing_info={
+                        "method": "pull_requests",
+                        "timestamp": datetime.now(UTC).isoformat(),
+                        "prs_processed": len(detailed_prs),
+                    },
+                )
+            else:
+                # Fallback to commits
+                logger.info(
+                    "No merged PRs found, falling back to commits for %s/%s", owner, repo
+                )
+                commits = self.get_commits_with_diffs_by_date_range(
+                    owner, repo, github_connection, start_date, end_date, branch
+                )
+
+                return DetailedPRsResponse(
+                    source_type="commits",
+                    start_date=start_date,
+                    end_date=end_date,
+                    pull_requests=None,
+                    commits=commits,
+                    total_count=len(commits),
+                    processing_info={
+                        "method": "commits",
+                        "timestamp": datetime.now(UTC).isoformat(),
+                        "commits_processed": len(commits),
+                        "branch": branch,
+                    },
+                )
+
+        except Exception as e:
+            logger.error(
+                "Error getting detailed PRs for changelog for %s/%s: %s", owner, repo, e
+            )
+            raise
